@@ -47,3 +47,79 @@ Header checks health every 15 seconds. Checking, connected, degraded and offline
 ## Failure recovery
 
 The client validates issue responses before rendering and handles empty DELETE responses separately. Aborting an obsolete read cancels response processing. A write timeout can leave persistence uncertain, so check the list before resubmitting. On deletion during editing the form keeps text available to copy and disables saving. Dialog errors receive focus so keyboard users can reach them after a long form scroll.
+
+## System diagram
+
+```mermaid
+flowchart LR
+  A[App.jsx and IssueDialog.jsx] --> B[api.js]
+  H[Header.jsx] --> B
+  B --> C[Express app.js]
+  C --> D[issueRoutes.js]
+  C --> E[healthRoutes.js]
+  D --> F[issueController.js]
+  F --> G[issueLifecycle.js]
+  F --> I[Issue.js]
+  I --> J[(MongoDB)]
+  E --> K[databaseIsHealthy]
+  K --> J
+```
+
+## Request and response
+
+```mermaid
+sequenceDiagram
+  participant UI as React useIssues
+  participant API as api.js
+  participant HTTP as Express controller
+  participant DB as MongoDB via Mongoose
+  UI->>API: Request full or filtered collection
+  API->>HTTP: GET /api/issues
+  HTTP->>HTTP: Validate parameters and build filter
+  HTTP->>DB: Find and sort by createdAt and _id
+  DB-->>HTTP: Matching issues
+  HTTP-->>API: 200 JSON array
+  API-->>UI: Validated results for current request
+```
+
+## Issue creation
+
+```mermaid
+flowchart TD
+  A[IssueForm] --> B[prepareFields trims and validates]
+  B --> C[POST /api/issues]
+  C --> D[readFields checks allowed keys and types]
+  D --> E[Set open status and null resolvedAt]
+  E --> F{Issue validation passes?}
+  F -->|Yes| G[Save with timestamps]
+  G --> H[201 and refresh active lists]
+  F -->|No| I[400 and retain draft]
+```
+
+## Lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> open
+  open --> in_progress: Start work
+  in_progress --> resolved: Resolve and timestamp
+  resolved --> open: Reopen and clear timestamp
+```
+
+Resolved means closed. Repeating a state preserves its resolution timestamp. A request to skip a step returns 409.
+
+## Conditional status write
+
+```mermaid
+flowchart TD
+  A[Read current issue] --> B[transitionIssue computes status and resolvedAt]
+  B --> C[Validate complete candidate]
+  C --> D{Atomic match on ID, status, resolvedAt and __v}
+  D -->|Match| E[Write supplied fields and lifecycle pair]
+  E --> F[200 with updated issue]
+  D -->|Miss| G{ID still exists?}
+  G -->|Yes| H[409 refresh and review]
+  G -->|No| I[404 missing issue]
+```
+
+The server increments __v in the same operation for a real transition. For example, open at version 0 and open at version 3 look identical in a list. Matching the version prevents an earlier in-flight request from overwriting the later state.

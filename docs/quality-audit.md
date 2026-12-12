@@ -37,3 +37,7 @@ The lifecycle guard matches status, resolvedAt and __v. Only real transitions in
 ## Accepted limitations
 
 Local single-user use only. Authentication, authorization and public deployment hardening remain outside scope. The server waits for initial database connection before listening and exits on failure. Shutdown relies on process defaults without explicit request draining. Cross-session updates need refresh. The server guards its read-to-write interval, while simultaneous ordinary field edits use the last write. Global totals load the full collection. After an ambiguous write timeout, refresh before resubmitting. Independent developer verification remains open.
+
+## Phase 7 release recheck
+
+A clean local checkout passed 28 server unit tests, 14 HTTP integration tests and 10 client tests. Client lint and production build passed. Full and runtime-only npm audits reported zero vulnerabilities for both packages. These checks reflect the installed lockfiles and advisory data at verification time. The three earlier QA images are retained alongside five new live demo screenshots. The browser verified the seeded list, details, creation form, themes and mobile rendering. The failure exercises above are historical Phase 5 and 6 results.

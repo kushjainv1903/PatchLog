@@ -33,7 +33,18 @@
 - [x] Review responsive layouts, accessibility and feedback.
 
 ## Phase 7 — Documentation and submission
-- [ ] Finalize setup, API documentation and evidence of CodeZero use. Review submission requirements.
+- [x] Verify the public GitHub repository URL anonymously and confirm local origin.
+- [x] Verify local MERN startup, frontend integration and MongoDB persistence.
+- [x] Check issue workflows, validation, lifecycle and filtering against the implemented API.
+- [x] Reproduce installation from a fresh local clone with Phase 7 demo additions.
+- [x] Prepare README, API notes, architecture diagrams, genuine screenshots and limitations.
+- [x] Run automated tests, lint, build and dependency audits.
+- [x] Prepare the demo dataset, cleanup and walkthrough script.
+- [x] Record supplied CZ-01 analysis and CZ-02 planning evidence, including the failed write attempt.
+- [ ] Perform CZ-03, CZ-04 and CZ-05 in CodeZero and record actual evidence.
+- [ ] Developer to independently verify the final checkout and complete the browser checklist.
+- [ ] Record and review the demonstration video.
+- [ ] Verify the published Phase 7 revision after an approved commit and push. Final assessment compliance remains unverified.
 
 ## Phase 8 — Final audit and interview preparation
 - [ ] Reproduce setup and tests and practice explaining tradeoffs.

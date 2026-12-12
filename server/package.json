@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "demo:seed": "node scripts/demo.js seed",
+    "demo:clean": "node scripts/demo.js clean",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "start": "node --env-file-if-exists=.env src/server.js",
     "test": "node --test tests/issueLifecycle.test.js tests/issueModel.test.js",

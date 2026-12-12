@@ -18,11 +18,11 @@ git diff --check
 git status --short --branch --untracked-files=all
 ```
 
-The first npm test command runs the two offline suites. The API suite sends HTTP requests to an ephemeral loopback listener and uses real MongoDB on 127.0.0.1 port 27017. It generates a test database name, disables automatic collection and index creation, checks that the database is absent, then creates the issues collection explicitly. Cleanup runs after tests, including failures. It drops only the database owned by this suite, verifies removal and closes the connection. The HTTP listener is also closed.
+The server and client npm test commands run offline. The API suite sends HTTP requests to an ephemeral loopback listener and uses real MongoDB on 127.0.0.1 port 27017. It generates a test database name, disables automatic collection and index creation, checks that the database is absent, then creates the issues collection explicitly. Cleanup runs after tests, including failures. It drops only the database owned by this suite, verifies removal and closes the connection. The HTTP listener is also closed.
 
 Concurrency tests pause one request after validation and before the MongoDB write. They complete a competing request over HTTP, then release the first write and check both the response and persisted state.
 
-## Phase 1 smoke checks
+## Health smoke checks
 
 Use PowerShell 7 from the repository root. Follow the README to start the services.
 
@@ -38,7 +38,7 @@ git status --short --untracked-files=all
 git check-ignore server/.env client/.env.local server/node_modules/ client/dist/ coverage/ logs/test.log
 ```
 
-Expect healthy MongoDB, ping ok 1, health ok and connected, and HTTP 404 for the missing route. Open http://127.0.0.1:5173 and confirm the connected message. Check that the examples appear in Git and private files stay ignored.
+Expect healthy MongoDB, ping ok 1, health ok and connected, and HTTP 404 for the missing route. Open http://127.0.0.1:5173 and confirm the Connected indicator. Check that the examples appear in Git and private files stay ignored.
 
 For a disconnected check without stopping MongoDB, start the app module alone in a separate terminal on an unused loopback port.
 
@@ -89,3 +89,15 @@ In Chrome or Edge, open the app, press F12 and then Ctrl+Shift+M. Choose Respons
 Create a uniquely named issue. Use the row buttons to start work, resolve and reopen. Check the totals after each write. Edit the description, inspect the title link, cancel deletion, then confirm removal of your own issue.
 
 Browser captures show [desktop](issues-desktop.jpg), [390px dark mode](issues-mobile.jpg) and [320px light mode](issues-320.jpg).
+
+## Phase 7 verification
+
+A local Git clone of eb758cc used npm ci for each package. The uncommitted demo script and server manifest were copied in for this check. The API and Vite processes ran on 5087 and 5187 with environment overrides and the existing Compose MongoDB. Health returned 200 and the browser rendered the populated collection. The normal development database retained its original checksum and zero issues.
+
+| Suite | Passed | Purpose |
+|---|---:|---|
+| Offline server | 28 | Lifecycle matrix and schema validation |
+| API integration | 14 | HTTP contracts, persistence, conflicts, isolation and error handling |
+| Offline client | 10 | Writable fields, query encoding, response validation, aborts and timeouts |
+
+The 52-test total supersedes earlier phase counts. To repeat the demo check, follow the README, run seed twice and expect 12 then 0 additions in an empty demo workspace. Verify four issues per status. Run clean twice after use and expect 12 then 0 deletions. The [quality audit](quality-audit.md) separates the earlier browser failure exercises from these checks.

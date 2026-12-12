@@ -39,3 +39,7 @@ Browser checks covered 1440 and 1024 pixel grids and 768, 390 and 320 pixel stac
 ## Phase 5 and 6
 
 Codex desktop audited the working tree based on 7ad0fbf. Baseline 43 tests passed. The expanded suite passed 52 tests. Completed isolated failure exercises and responsive browser checks. See [quality audit](quality-audit.md) for evidence, fixes and accepted limits.
+
+## Phase 7 — Documentation and demonstration
+
+Codex desktop verified a fresh local clone at eb758cc with the demo additions overlaid, using Node 24.18.0 and npm 12.2.3. Both locked installs, all 52 tests, lint, build, health and dependency checks passed. Captured five views from the running demo. Repeated seed and clean runs each changed 12 then zero records. Closed only the clone processes and removed the verification checkout. The original services continued running. See the [walkthrough](demo-script.md) and [assessment checklist](../TASKS.md).
