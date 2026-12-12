@@ -1,5 +1,13 @@
 # Development log
 
+## 2026-12-12 — Phase 2B
+
+Codex desktop started from clean main at 2919530 after the CZ-02 planning handoff. Added issue CRUD, strict request validation, literal search, combined filters and conditional lifecycle updates. Reused the Issue schema and transitionIssue with the existing dependencies.
+
+All 28 offline tests passed before and after implementation. The final API run passed all 11 integration tests, including deterministic interleaving, timestamp preservation, concurrent deletion, malformed JSON, health and unknown routes. Test database patchlog_test_api_63001611253141a5a275e38d2db92e92 was created and verified removed. Development database checksums and empty collection lists matched before and after the run.
+
+Compose configuration passed and the existing MongoDB container was healthy. Frontend lint and production build passed.
+
 ## 2026-12-12 — Phase 2A
 
 Started from clean main at 9b92999. Implemented the Issue schema, framework-independent transitions and startup port validation with existing dependencies. CodeZero CZ-01 findings are attributed in codezero.md.

@@ -1,4 +1,25 @@
-# Phase 1 smoke checks
+# Testing PatchLog
+
+## Phase 2B API tests
+
+Run these commands in PowerShell from the repository root. If the PatchLog MongoDB service is stopped, start it with `docker compose up -d --wait mongo` first.
+
+```powershell
+docker compose config -q
+docker compose ps mongo
+npm test --prefix server
+npm run test:api --prefix server
+npm run lint --prefix client
+npm run build --prefix client
+git diff --check
+git status --short --branch --untracked-files=all
+```
+
+The first npm test command runs the two offline suites. The API suite sends HTTP requests to an ephemeral loopback listener and uses real MongoDB on 127.0.0.1 port 27017. It generates a test database name, disables automatic collection and index creation, checks that the database is absent, then creates the issues collection explicitly. Cleanup runs after tests, including failures. It drops only the database owned by this suite, verifies removal and closes the connection. The HTTP listener is also closed.
+
+Concurrency tests pause one request after validation and before the MongoDB write. They complete a competing request over HTTP, then release the first write and check both the response and persisted state.
+
+## Phase 1 smoke checks
 
 Use PowerShell 7 from the repository root. Follow the README to start the services.
 

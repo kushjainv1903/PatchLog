@@ -16,11 +16,11 @@
 - [x] Verify persistence, reopening, test database cleanup, port validation and API health.
 
 ## Phase 2B — REST API implementation
-- [ ] Implement issue CRUD, search, filters and statistics with consistent errors.
-- [ ] Whitelist write fields, enforce creation defaults, map domain and validation errors, and use conditional atomic status updates.
+- [x] Implement and verify issue CRUD, literal search, combined filters and consistent errors.
+- [x] Verify creation defaults, writable fields, atomic lifecycle writes and concurrent conflicts over HTTP.
 
 ## Phase 3 — React frontend
-- [ ] Build issue views, forms, filters and dashboard.
+- [ ] Build issue views, forms and filters. Derive dashboard statistics in React from the full issue list.
 - [ ] Apply CZ-01 feedback by deriving connection styling from explicit state.
 
 ## Phase 4 — Full-stack integration

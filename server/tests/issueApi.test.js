@@ -1,0 +1,221 @@
+import { before, after, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import mongoose from 'mongoose'
+import app from '../src/app.js'
+import Issue from '../src/models/Issue.js'
+
+const dbName = 'patchlog_test_api_' + randomUUID().replaceAll('-', '')
+const fixture = { title: 'Button failure', description: 'Click Save', project: 'Editor' }
+let ownsDatabase = false
+let server
+let base
+
+async function exists() {
+  const result = await mongoose.connection.db.admin().listDatabases({ filter: { name: dbName } })
+  return result.databases.length > 0
+}
+
+before(async () => {
+  await mongoose.connect(`mongodb://127.0.0.1:27017/${dbName}`, {
+    autoCreate: false, autoIndex: false, serverSelectionTimeoutMS: 5000,
+  })
+  assert.equal(mongoose.connection.name, dbName)
+  assert.equal(await exists(), false)
+  await mongoose.connection.db.createCollection('issues')
+  ownsDatabase = true
+  console.log('Created isolated database', dbName)
+  server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  base = `http://127.0.0.1:${server.address().port}`
+})
+
+after(async () => {
+  try {
+    if (server?.listening) await new Promise((resolve, reject) =>
+      server.close(error => error ? reject(error) : resolve()))
+  } finally {
+    try {
+      if (ownsDatabase) {
+        assert.equal(mongoose.connection.name, dbName)
+        await mongoose.connection.dropDatabase()
+        assert.equal(await exists(), false)
+        console.log('Verified database removal', dbName)
+      }
+    } finally {
+      await mongoose.disconnect()
+    }
+  }
+})
+
+async function request(method, suffix, expected, body) {
+  const response = await fetch(base + '/api/issues' + suffix, {
+    method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
+  })
+  const raw = await response.text()
+  assert.equal(response.status, expected, `${method} ${suffix} returned ${response.status}: ${raw}`)
+  if (expected === 204) return assert.equal(raw, '')
+  const result = JSON.parse(raw)
+  if (expected >= 400) {
+    assert.deepEqual(Object.keys(result), ['error'])
+    assert.equal(typeof result.error, 'string')
+  }
+  return result
+}
+
+const create = fields => request('POST', '', 201, { ...fixture, ...fields })
+const patch = (id, fields, status = 200) => request('PATCH', '/' + id, status, fields)
+const get = id => request('GET', '/' + id, 200)
+
+test('empty list, creation defaults and individual retrieval', async () => {
+  assert.deepEqual(await request('GET', '', 200), [])
+  const issue = await create({ title: '  Save button  ' })
+  assert.equal(issue.title, 'Save button')
+  assert.deepEqual([issue.priority, issue.status, issue.resolvedAt, issue.stepsToReproduce],
+    ['medium', 'open', null, ''])
+  assert.ok(Date.parse(issue.createdAt) && Date.parse(issue.updatedAt))
+  assert.deepEqual(await get(issue._id), issue)
+})
+
+test('input must be a JSON object containing only writable string fields', async () => {
+  const { _id } = await create()
+  for (const body of [[], null, 'text', {}, { title: 123 }, { project: null }, { description: {} },
+    { _id }, { id: _id }, { __v: 9 }, { createdAt: 'x' }, { updatedAt: 'x' },
+    { resolvedAt: null }, { other: 'x' }, { stepsToReproduce: [] }]) {
+    await patch(_id, body, 400)
+    const postBody = body && Object.getPrototypeOf(body) === Object.prototype && Object.keys(body).length
+      ? { ...fixture, ...body } : body
+    await request('POST', '', 400, postBody)
+  }
+  await request('POST', '', 400, { ...fixture, status: 'open' })
+  for (const field of Object.keys(fixture)) {
+    const fields = { ...fixture }
+    delete fields[field]
+    await request('POST', '', 400, fields)
+  }
+})
+
+test('schema boundaries and enums are enforced before persistence', async () => {
+  const issue = await create({ title: 'x'.repeat(120) })
+  for (const fields of [{ title: ' x ' }, { title: 'x'.repeat(121) }, { project: 'x'.repeat(81) },
+    { description: 'x'.repeat(2001) }, { stepsToReproduce: 'x'.repeat(3001) }, { priority: 'urgent' }]) {
+    await patch(issue._id, fields, 400)
+  }
+  await patch(issue._id, { status: 'closed' }, 400)
+  assert.deepEqual(await get(issue._id), issue)
+})
+
+test('IDs distinguish malformed and missing records across all individual routes', async () => {
+  for (const method of ['GET', 'PATCH', 'DELETE']) {
+    const body = method === 'PATCH' ? { priority: 'high' } : undefined
+    await request(method, '/123456789012', 400, body)
+    await request(method, '/' + new mongoose.Types.ObjectId(), 404, body)
+  }
+})
+
+test('exact project, literal search across three fields and combined filters', async () => {
+  const a = await create({ title: 'Fix [A.*]', project: 'Query', priority: 'high' })
+  const b = await create({ description: 'Investigate [a.*]', project: 'Query' })
+  const c = await create({ project: 'Case [a.*]' })
+  await patch(a._id, { status: 'in_progress' })
+  const search = 'search=' + encodeURIComponent('[a.*]')
+  const ids = async query => (await request('GET', '?' + query, 200)).map(issue => issue._id)
+  assert.deepEqual(new Set(await ids(search)), new Set([a._id, b._id, c._id]))
+  const unicode = await create({ title: 'Line\u2028break (x)\\' })
+  assert.deepEqual(await ids('search=' + encodeURIComponent('Line\u2028break (x)\\')), [unicode._id])
+  assert.deepEqual(await ids('project=query'), [])
+  assert.deepEqual(await ids(search + '&project=Query&status=in_progress&priority=high'), [a._id])
+  for (const query of ['priority=urgent', 'status=closed', 'sort=asc', 'project=',
+    'project=a&project=b', 'status[]=open', 'priority[x]=low', 'search=' + 'a'.repeat(101)]) {
+    await request('GET', '?' + query, 400)
+  }
+  assert.deepEqual(await ids('search=' + 'z'.repeat(100)), [])
+})
+
+test('sorting uses descending creation time then descending ObjectId', async () => {
+  const ids = []
+  for (let i = 0; i < 3; i++) ids.push((await create({ project: 'Sort' }))._id)
+  ids.sort()
+  const tie = new Date('2020-01-01')
+  await Issue.collection.updateMany({ project: 'Sort' }, { $set: { createdAt: tie } })
+  await Issue.collection.updateOne({ _id: new mongoose.Types.ObjectId(ids[0]) },
+    { $set: { createdAt: new Date('2020-01-02') } })
+  const list = await request('GET', '?project=Sort', 200)
+  assert.deepEqual(list.map(issue => issue._id), [ids[0], ids[2], ids[1]])
+})
+
+test('partial edits, resolve, repeat, reopen and delete persist through HTTP', async () => {
+  const { _id } = await create({ stepsToReproduce: 'Click twice' })
+  await patch(_id, { status: 'resolved', title: 'Invalid change' }, 409)
+  const edited = await patch(_id, { priority: 'critical', status: 'in_progress' })
+  assert.equal(edited.title, fixture.title)
+  assert.equal(edited.stepsToReproduce, 'Click twice')
+  const resolved = await patch(_id, { status: 'resolved' })
+  assert.ok(Date.parse(resolved.resolvedAt))
+  assert.deepEqual(await get(_id), resolved)
+  assert.deepEqual(await patch(_id, { status: 'resolved' }), resolved)
+  await patch(_id, { status: 'open' })
+  const reopened = await get(_id)
+  assert.deepEqual([reopened.status, reopened.resolvedAt, reopened.priority], ['open', null, 'critical'])
+  await request('DELETE', '/' + _id, 204)
+  await request('GET', '/' + _id, 404)
+})
+
+// Pause one validated request just before its real MongoDB write. Other HTTP requests
+// use the original method immediately. Both requests still execute against MongoDB.
+async function interleave(t, id, fields, expected, whilePaused) {
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const original = Issue.findOneAndUpdate
+  const hook = t.mock.method(Issue, 'findOneAndUpdate', async function (...args) {
+    hook.mock.restore()
+    arrived.resolve()
+    await release.promise
+    return original.apply(this, args)
+  })
+  const pending = patch(id, fields, expected)
+  try {
+    await Promise.race([arrived.promise, pending.then(() => { throw Error('Write did not pause') })])
+    await whilePaused()
+  } finally {
+    release.resolve()
+    await pending
+  }
+}
+
+test('stale lifecycle write loses even after a complete cycle back to open', async t => {
+  const { _id } = await create()
+  await interleave(t, _id, { status: 'in_progress', title: 'Stale edit' }, 409, async () => {
+    for (const status of ['in_progress', 'resolved', 'open']) await patch(_id, { status })
+  })
+  const issue = await get(_id)
+  assert.deepEqual([issue.status, issue.title, issue.resolvedAt], ['open', fixture.title, null])
+})
+
+test('concurrent edits to other fields survive a lifecycle write', async t => {
+  const { _id } = await create()
+  await interleave(t, _id, { status: 'in_progress' }, 200, () => patch(_id, { priority: 'critical' }))
+  const issue = await get(_id)
+  assert.deepEqual([issue.status, issue.priority], ['in_progress', 'critical'])
+})
+
+test('concurrent deletion returns 404 on the pending lifecycle write', async t => {
+  const { _id } = await create()
+  await interleave(t, _id, { status: 'in_progress' }, 404, () => request('DELETE', '/' + _id, 204))
+})
+
+test('health, malformed JSON and unknown routes retain their contracts', async () => {
+  const health = await fetch(base + '/api/health')
+  assert.equal(health.status, 200)
+  assert.deepEqual(await health.json(), { status: 'ok', mongodb: 'connected' })
+  const invalid = await fetch(base + '/api/issues', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{',
+  })
+  assert.equal(invalid.status, 400)
+  assert.deepEqual(await invalid.json(), { error: 'Invalid request' })
+  const missing = await fetch(base + '/missing')
+  assert.equal(missing.status, 404)
+  assert.deepEqual(await missing.json(), { error: 'Route not found' })
+})

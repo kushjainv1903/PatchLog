@@ -14,8 +14,24 @@ Issue.js defines field types, defaults, length limits and document validation. A
 
 issueLifecycle.js owns the shared status values and the cycle open → in_progress → resolved → open. transitionIssue(current, target) returns status and resolvedAt together. Resolving records the current time, reopening clears it and repeating a status preserves both fields. UNKNOWN_STATUS identifies unsupported input. INVALID_TRANSITION identifies a conflict with the current state.
 
-## Phase 2B write contract
+## Issue REST API
 
-On create, whitelist user-editable fields and enforce open status and null resolvedAt. Ignore or reject client-supplied lifecycle fields, IDs and timestamps. A Mongoose default only applies to an omitted value. For edits, whitelist the permitted fields and route status requests through transitionIssue.
+| Method and path | Success | JSON response |
+|---|---|---|
+| GET /api/issues | 200 | Issue array, possibly empty |
+| GET /api/issues/:id | 200 | Issue |
+| POST /api/issues | 201 | Created issue |
+| PATCH /api/issues/:id | 200 | Updated issue |
+| DELETE /api/issues/:id | 204 | Empty body |
 
-Read the previous state, compute the transition, then conditionally update using the issue ID and expected previous status. Set status and resolvedAt together in the same operation. A failed match needs a fresh read to distinguish a missing issue from a stale transition. Map validation and unknown input to client errors and lifecycle conflicts to HTTP 409. Query update validators alone cannot check transition history or guarantee cross-field consistency.
+Supply a nonempty JSON object for writes. POST accepts title, description, project, stepsToReproduce and priority. PATCH also accepts status. All supplied values must be strings. The controller rejects unknown or protected fields, including IDs, lifecycle timestamps and the internal version. Creation enforces open and null resolvedAt. The schema validates content and applies defaults. IDs in paths must be 24 hexadecimal characters.
+
+The list accepts status, priority, project and search once each. Filters combine with AND. Project matches exactly. Search matches a literal substring of the title, description or project, ignoring case, with a 100-character limit. Duplicate, blank, nested and unsupported parameters return 400. Results are ordered by createdAt descending, then _id descending. Unpaginated lists and substring scans are suitable for small local datasets. Phase 3 will derive dashboard statistics in React from the full list.
+
+Errors use a JSON object with one error string. Status 400 covers input and validation failures, 404 a missing issue or route, 409 a prohibited transition or stale lifecycle write, and 500 an unexpected server error. Health retains its own 200/503 response format.
+
+### Concurrent writes
+
+PATCH reads the issue, applies the allowed fields and validates the resulting document. A lifecycle request asks MongoDB to match the status, resolution timestamp and internal version that the controller read. In one write, MongoDB sets the requested fields and derived resolution timestamp and increments the version for a real transition. The version detects an intervening cycle that returned to the original state. A same-status request preserves resolvedAt. A status-only repeat also preserves updatedAt.
+
+If the condition fails, the API checks whether the issue still exists and returns 409 or 404 accordingly. Only supplied fields and server-managed changes are written, so independent edits can coexist. Overlapping edits to the same ordinary field use the last successful write. The concurrency check covers changes between the controller's read and write. There is no client-facing version precondition.
