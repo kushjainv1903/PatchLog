@@ -1,7 +1,12 @@
 import app from './app.js'
 import { connectDatabase } from './config/database.js'
 
-const port = Number(process.env.PORT || 5000)
+const configuredPort = process.env.PORT ?? '5000'
+const port = Number(configuredPort)
+if (!/^\d+$/.test(configuredPort) || !Number.isInteger(port) || port < 1 || port > 65535) {
+  console.error('PORT must be an integer between 1 and 65535')
+  process.exit(1)
+}
 const host = '127.0.0.1'
 
 try {

@@ -12,13 +12,16 @@
 - [x] Document setup, architecture and smoke checks. Check Git exclusions.
 
 ## Phase 2A — Database model and business logic
-- [ ] Define issue fields, priorities, validation and lifecycle transitions including reopen.
+- [x] Define and unit-test issue fields, priorities, validation and all lifecycle transitions.
+- [x] Verify persistence, reopening, test database cleanup, port validation and API health.
 
 ## Phase 2B — REST API implementation
 - [ ] Implement issue CRUD, search, filters and statistics with consistent errors.
+- [ ] Whitelist write fields, enforce creation defaults, map domain and validation errors, and use conditional atomic status updates.
 
 ## Phase 3 — React frontend
 - [ ] Build issue views, forms, filters and dashboard.
+- [ ] Apply CZ-01 feedback by deriving connection styling from explicit state.
 
 ## Phase 4 — Full-stack integration
 - [ ] Connect issue workflows and verify loading, empty and error states.

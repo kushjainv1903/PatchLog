@@ -1,5 +1,13 @@
 # Development log
 
+## 2026-12-12 — Phase 2A
+
+Started from clean main at 9b92999. Implemented the Issue schema, framework-independent transitions and startup port validation with existing dependencies. CodeZero CZ-01 findings are attributed in codezero.md.
+
+Node's test runner reported 28 passed, 0 failed, 0 skipped. A separate MongoDB smoke run verified creation defaults and generated timestamps, saved and reloaded each lifecycle change, preserved the resolution date on repeat, and cleared it on reopen. It verified removal of its generated test database. Read-only dbHash checks on patchlog returned identical checksums and empty collection lists before and after.
+
+Port values 0, 65536, -1, 1.5, abc and an empty string each produced the range error and exit 1. A fresh server process on loopback port 51482 returned HTTP 200 with ok and connected from /api/health. The test process was closed. Frontend lint and production build exited 0.
+
 ## 2026-12-10 — Phase 1
 
 Started from main tracking origin/main with only a README heading. Installed separate local npm dependencies. Used Node's built-in environment file support and watch mode, plus browser fetch. No application credentials were needed.
