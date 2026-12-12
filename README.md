@@ -1,6 +1,6 @@
 # PatchLog
 
-PatchLog is a developer issue tracker for reporting bugs and following fixes across projects. Phase 1 provides a landing page and a database-backed health check. Issue management is planned.
+PatchLog is a developer issue tracker for reporting bugs and following fixes across projects. Create and edit issues, track work through resolution and reopening, and confirm deletions. Select a status total to filter the list, then narrow results by project, priority or search. Counts cover the entire workspace. Open a title for details and available actions. The theme button saves the light or dark preference locally when browser storage is available.
 
 ## Local setup
 

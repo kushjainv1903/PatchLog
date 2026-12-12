@@ -64,3 +64,24 @@ node --input-type=module -e "import {spawnSync} from 'node:child_process'; const
 ```
 
 On December 12, 2026 all 28 unit tests passed (11 lifecycle and 17 schema). The separate smoke script exited 0. See the development log for the HTTP regression and database isolation results.
+
+## Phases 3 and 4 browser checklist
+
+Run `node --test client/issues.test.js` from the root for field preparation, validation, filters and lifecycle actions. Follow the README to start the services. The following checklist is for independent developer verification.
+
+- [ ] Open the dashboard, compare totals to GET /api/issues and check connection status.
+- [ ] Create a uniquely named issue. Try submitting empty required fields first. Edit the steps, reload and check details.
+- [ ] Start work, resolve, inspect the resolution date and reopen. Check counts after each action.
+- [ ] Combine status, project, priority and search. Enter a missing term and clear filters. Check global counts.
+- [ ] Toggle dark mode, reload, resize to 390 pixels and check keyboard navigation and Escape.
+- [ ] In two tabs open the same in-progress test issue. Resolve and reopen it in one, then resolve in the stale tab. Check the conflict message and refreshed state.
+- [ ] Cancel deletion, then confirm deletion of only the test issue. Check the list and browser console.
+- [ ] With browser networking offline, check the unavailable state and form retention. Restore connectivity and retry.
+
+### Recheck responsive actions
+
+In Chrome or Edge, open the app, press F12 and then Ctrl+Shift+M. Choose Responsive and enter 1440, 1024, 768, 390 and 320 as the width. The issue grid switches to stacked cards at 900 pixels. At 540 pixels and below the form uses one column. At 320 × 568 check that the form scrolls to Save changes and the page needs no horizontal scrolling.
+
+Create a uniquely named issue. Use the row buttons to start work, resolve and reopen. Check the totals after each write. Edit the description, inspect the title link, cancel deletion, then confirm removal of your own issue.
+
+Browser captures show [desktop](issues-desktop.jpg), [390px dark mode](issues-mobile.jpg) and [320px light mode](issues-320.jpg).

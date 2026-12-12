@@ -26,7 +26,7 @@ issueLifecycle.js owns the shared status values and the cycle open → in_progre
 
 Supply a nonempty JSON object for writes. POST accepts title, description, project, stepsToReproduce and priority. PATCH also accepts status. All supplied values must be strings. The controller rejects unknown or protected fields, including IDs, lifecycle timestamps and the internal version. Creation enforces open and null resolvedAt. The schema validates content and applies defaults. IDs in paths must be 24 hexadecimal characters.
 
-The list accepts status, priority, project and search once each. Filters combine with AND. Project matches exactly. Search matches a literal substring of the title, description or project, ignoring case, with a 100-character limit. Duplicate, blank, nested and unsupported parameters return 400. Results are ordered by createdAt descending, then _id descending. Unpaginated lists and substring scans are suitable for small local datasets. Phase 3 will derive dashboard statistics in React from the full list.
+The list accepts status, priority, project and search once each. Filters combine with AND. Project matches exactly. Search matches a literal substring of the title, description or project, ignoring case, with a 100-character limit. Duplicate, blank, nested and unsupported parameters return 400. Results are ordered by createdAt descending, then _id descending. Unpaginated lists and substring scans are suitable for small local datasets. React derives dashboard statistics from the full list.
 
 Errors use a JSON object with one error string. Status 400 covers input and validation failures, 404 a missing issue or route, 409 a prohibited transition or stale lifecycle write, and 500 an unexpected server error. Health retains its own 200/503 response format.
 
@@ -35,3 +35,11 @@ Errors use a JSON object with one error string. Status 400 covers input and vali
 PATCH reads the issue, applies the allowed fields and validates the resulting document. A lifecycle request asks MongoDB to match the status, resolution timestamp and internal version that the controller read. In one write, MongoDB sets the requested fields and derived resolution timestamp and increments the version for a real transition. The version detects an intervening cycle that returned to the original state. A same-status request preserves resolvedAt. A status-only repeat also preserves updatedAt.
 
 If the condition fails, the API checks whether the issue still exists and returns 409 or 404 accordingly. Only supplied fields and server-managed changes are written, so independent edits can coexist. Overlapping edits to the same ordinary field use the last successful write. The concurrency check covers changes between the controller's read and write. There is no client-facing version precondition.
+
+## React dashboard
+
+App owns the filter values and active dialog. The four status totals serve as navigation. useIssues loads the full collection for totals and project options. With active filters it requests a second, server-ordered list. Query changes abort obsolete requests and debounce search by 280 ms. A successful mutation refreshes both lists with the current selections. Refresh issues also picks up changes from other sessions.
+
+api.js uses VITE_API_URL, native fetch, JSON error handling and an explicit empty response path for 204. IssueDialog shows complete data from the list and uses a native modal for focus containment. It retains ordinary form values on recoverable failures. issues.js prepares trimmed, changed fields and maps the current status to the next action. The API owns transition validation and resolution timestamps. On conflict the dialog reads the latest issue and asks the user to review it before another action.
+
+Header checks health every 15 seconds. Checking, connected, degraded and offline are explicit states. CSS variables implement light and dark themes. The browser stores patchlog-theme when local storage is available. The current tab can switch themes even if storage is blocked.

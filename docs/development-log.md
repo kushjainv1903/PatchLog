@@ -23,3 +23,15 @@ Started from main tracking origin/main with only a README heading. Installed sep
 Compose validation and startup exited 0. patchlog-mongo-1 became healthy and mongosh returned { ok: 1 }. Express connected on port 5000. GET /api/health returned 200 with connected status. GET /api/missing returned JSON 404. Vite started on port 5173 and the browser displayed “API and database connected”. Lint and production build exited 0.
 
 The sandbox denied Docker socket and loopback access. Host checks succeeded. A separate disconnected app returned 503. An intentionally invalid MongoDB URI produced MongoParseError and exit 1 before listening. No live database interruption was attempted. Git ignore checks matched local environment files, dependencies, build files, logs and coverage.
+
+## 2026-12-12 — Phases 3 and 4
+
+Codex desktop implemented the React dashboard and integration on top of 825ab67. The existing API was healthy. Compose validation, 28 offline server tests, 11 isolated API tests, four frontend tests, lint and the production build passed. The API suite verified temporary database removal.
+
+Browser verification started and ended with zero issues. The single QA record was created, edited, reloaded, started, resolved, reopened and deleted after testing cancellation. Checks covered required fields, details, status totals, combined filters, loading, no matches, reset, persisted dark mode, the 390 × 844 layout and keyboard focus after Escape. Two tabs exercised conflict and missing-record recovery. Browser error logs were empty. Live service outage and database degradation were not simulated. Independent developer checks remain in testing.md.
+
+### Row actions and responsive verification
+
+The original issue title opened details with lifecycle and delete controls. The row exposed only the edit pencil alongside the title. The revised Actions column and stacked cards expose the next valid action, Edit and Delete. Both entry points use useIssueMutation for requests, refresh and conflict handling. Delete opens confirmation with Cancel focused.
+
+Browser checks covered 1440 and 1024 pixel grids and 768, 390 and 320 pixel stacked layouts. Page width stayed within the viewport. At 320 × 568 the edit dialog scrolled vertically. Both themes, direct transitions, edits, combined filters, refresh, delete cancellation and confirmation passed. The QA records were removed and the final total was zero. All 43 automated tests, client lint and production build passed.

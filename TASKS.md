@@ -20,11 +20,11 @@
 - [x] Verify creation defaults, writable fields, atomic lifecycle writes and concurrent conflicts over HTTP.
 
 ## Phase 3 — React frontend
-- [ ] Build issue views, forms and filters. Derive dashboard statistics in React from the full issue list.
-- [ ] Apply CZ-01 feedback by deriving connection styling from explicit state.
+- [x] Build issue views, forms and filters. Derive dashboard statistics in React from the full issue list.
+- [x] Apply CZ-01 feedback by deriving connection styling from explicit state.
 
 ## Phase 4 — Full-stack integration
-- [ ] Connect issue workflows and verify loading, empty and error states.
+- [x] Connect issue workflows and verify loading, empty and error states.
 
 ## Phase 5 — Testing and debugging
 - [ ] Automate business logic and API checks and verify fixes.
