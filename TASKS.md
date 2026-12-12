@@ -27,10 +27,10 @@
 - [x] Connect issue workflows and verify loading, empty and error states.
 
 ## Phase 5 — Testing and debugging
-- [ ] Automate business logic and API checks and verify fixes.
+- [x] Automate business logic and API checks and verify fixes.
 
 ## Phase 6 — UI refinement
-- [ ] Review responsive layouts, accessibility and feedback.
+- [x] Review responsive layouts, accessibility and feedback.
 
 ## Phase 7 — Documentation and submission
 - [ ] Finalize setup, API documentation and evidence of CodeZero use. Review submission requirements.

@@ -35,3 +35,7 @@ Browser verification started and ended with zero issues. The single QA record wa
 The original issue title opened details with lifecycle and delete controls. The row exposed only the edit pencil alongside the title. The revised Actions column and stacked cards expose the next valid action, Edit and Delete. Both entry points use useIssueMutation for requests, refresh and conflict handling. Delete opens confirmation with Cancel focused.
 
 Browser checks covered 1440 and 1024 pixel grids and 768, 390 and 320 pixel stacked layouts. Page width stayed within the viewport. At 320 × 568 the edit dialog scrolled vertically. Both themes, direct transitions, edits, combined filters, refresh, delete cancellation and confirmation passed. The QA records were removed and the final total was zero. All 43 automated tests, client lint and production build passed.
+
+## Phase 5 and 6
+
+Codex desktop audited the working tree based on 7ad0fbf. Baseline 43 tests passed. The expanded suite passed 52 tests. Completed isolated failure exercises and responsive browser checks. See [quality audit](quality-audit.md) for evidence, fixes and accepted limits.

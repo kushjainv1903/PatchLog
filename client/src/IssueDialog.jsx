@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useIssueMutation } from './useIssueMutation'
 import { actions, limits, prepareFields, priorities, statuses } from './issues'
 
-function IssueForm({ issue, save, busy, cancel }) {
+function IssueForm({ issue, save, busy, cancel, missing }) {
   const [errors, setErrors] = useState({})
   function submit(event) {
     event.preventDefault()
+    if (missing || busy) return
     const values = Object.fromEntries(new FormData(event.currentTarget))
     const { body, errors } = prepareFields(values, issue)
     setErrors(errors)
@@ -41,7 +42,7 @@ function IssueForm({ issue, save, busy, cancel }) {
       {field('description', 'Description', true)}
       {field('stepsToReproduce', 'Steps to reproduce', true)}
       <footer><button type="button" onClick={cancel}>Cancel</button>
-        <button className="primary">{busy ? 'Saving…' : issue ? 'Save changes' : 'Create issue'}</button>
+        <button disabled={missing} className="primary">{busy ? 'Saving…' : issue ? 'Save changes' : 'Create issue'}</button>
       </footer>
     </fieldset>
   </form>
@@ -94,6 +95,10 @@ export default function IssueDialog({ initial, close, refresh }) {
     target.focus()
   }, [mode])
 
+  useEffect(() => {
+    if (error) dialog.current.querySelector('[role="alert"]')?.focus()
+  }, [error])
+
   function show(next) {
     clearError()
     setMode(next)
@@ -110,14 +115,14 @@ export default function IssueDialog({ initial, close, refresh }) {
   }}>
     <div className="heading"><h2 id="dialog-title" tabIndex="-1">{mode}</h2>
       <button disabled={busy} aria-label="Close" title="Close" onClick={close}>×</button></div>
-    {error && <p role="alert">{error}</p>}
-    {!missing && (mode === 'Delete issue' ? <>
+    {error && <p role="alert" tabIndex="-1">{error}</p>}
+    {(!missing || mode === 'Edit issue') && (mode === 'Delete issue' ? <>
       <p>Permanently delete <strong>{issue.title}</strong>? This cannot be undone.</p>
       <footer><button disabled={busy} className="cancelDelete" onClick={close}>Cancel</button>
         <button className="danger" disabled={busy} onClick={() => save()}>{busy ? 'Deleting…' : 'Delete issue'}</button>
       </footer>
     </> : mode === 'Issue details' ?
       <Details issue={issue} change={save} mode={show} busy={busy}/> :
-      <IssueForm issue={issue} busy={busy} save={save} cancel={close}/>)}
+      <IssueForm missing={missing} issue={issue} busy={busy} save={save} cancel={close}/>)}
   </dialog>
 }

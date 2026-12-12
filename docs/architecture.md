@@ -43,3 +43,7 @@ App owns the filter values and active dialog. The four status totals serve as na
 api.js uses VITE_API_URL, native fetch, JSON error handling and an explicit empty response path for 204. IssueDialog shows complete data from the list and uses a native modal for focus containment. It retains ordinary form values on recoverable failures. issues.js prepares trimmed, changed fields and maps the current status to the next action. The API owns transition validation and resolution timestamps. On conflict the dialog reads the latest issue and asks the user to review it before another action.
 
 Header checks health every 15 seconds. Checking, connected, degraded and offline are explicit states. CSS variables implement light and dark themes. The browser stores patchlog-theme when local storage is available. The current tab can switch themes even if storage is blocked.
+
+## Failure recovery
+
+The client validates issue responses before rendering and handles empty DELETE responses separately. Aborting an obsolete read cancels response processing. A write timeout can leave persistence uncertain, so check the list before resubmitting. On deletion during editing the form keeps text available to copy and disables saving. Dialog errors receive focus so keyboard users can reach them after a long form scroll.

@@ -1,6 +1,6 @@
 # Testing PatchLog
 
-## Phase 2B API tests
+## Complete local regression suite
 
 Run these commands in PowerShell from the repository root. If the PatchLog MongoDB service is stopped, start it with `docker compose up -d --wait mongo` first.
 
@@ -8,9 +8,12 @@ Run these commands in PowerShell from the repository root. If the PatchLog Mongo
 docker compose config -q
 docker compose ps mongo
 npm test --prefix server
+npm test --prefix client
 npm run test:api --prefix server
 npm run lint --prefix client
 npm run build --prefix client
+npm audit --prefix client
+npm audit --prefix server
 git diff --check
 git status --short --branch --untracked-files=all
 ```
@@ -51,6 +54,7 @@ From the repository root with Node.js 24, run the offline unit tests first. The 
 
 ```powershell
 npm test --prefix server
+npm test --prefix client
 docker compose ps mongo
 node server/scripts/smokeIssue.js
 ```
@@ -67,7 +71,7 @@ On December 12, 2026 all 28 unit tests passed (11 lifecycle and 17 schema). The 
 
 ## Phases 3 and 4 browser checklist
 
-Run `node --test client/issues.test.js` from the root for field preparation, validation, filters and lifecycle actions. Follow the README to start the services. The following checklist is for independent developer verification.
+Run `npm test --prefix client` from the root for field preparation, validation, filters and lifecycle actions. Follow the README to start the services. The following checklist is for independent developer verification.
 
 - [ ] Open the dashboard, compare totals to GET /api/issues and check connection status.
 - [ ] Create a uniquely named issue. Try submitting empty required fields first. Edit the steps, reload and check details.

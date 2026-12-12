@@ -219,3 +219,33 @@ test('health, malformed JSON and unknown routes retain their contracts', async (
   assert.equal(missing.status, 404)
   assert.deepEqual(await missing.json(), { error: 'Route not found' })
 })
+
+test('rejects nested operators, oversized bodies and protected updates without changing the issue', async () => {
+  const issue = await create()
+  for (const fields of [{ title: { $ne: null } }, { $set: { status: 'resolved' } },
+    { __v: '2' }, { resolvedAt: '2026-01-01' }, { 'project.name': 'X' }]) {
+    await patch(issue._id, fields, 400)
+  }
+  await request('GET', '?project%5B%24ne%5D=x', 400)
+  await request('GET', '?%24where=x', 400)
+  await request('POST', '', 413, { ...fixture, description: 'x'.repeat(110000) })
+  assert.deepEqual(await get(issue._id), issue)
+})
+
+test('ordinary edits retain lifecycle version and same-state writes preserve resolution', async () => {
+  const issue = await create()
+  const edited = await patch(issue._id, { title: 'New title' })
+  assert.equal(edited.__v, issue.__v)
+  await patch(issue._id, { status: 'in_progress' })
+  const resolved = await patch(issue._id, { status: 'resolved' })
+  assert.equal(resolved.__v, issue.__v + 2)
+  const repeat = await patch(issue._id, { status: 'resolved', description: 'Updated' })
+  assert.equal(repeat.__v, resolved.__v)
+  assert.equal(repeat.resolvedAt, resolved.resolvedAt)
+})
+
+test('unexpected database errors return generic JSON', async t => {
+  t.mock.method(Issue, 'findById', async () => { throw new Error('private diagnostic') })
+  const result = await request('GET', '/' + new mongoose.Types.ObjectId(), 500)
+  assert.deepEqual(result, { error: 'Internal server error' })
+})

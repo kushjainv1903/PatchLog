@@ -37,3 +37,7 @@ Use Ctrl+C in each development terminal to stop it. Run `docker compose stop mon
 - [Verification](docs/testing.md)
 - [Development log](docs/development-log.md)
 - [CodeZero experience](docs/codezero.md)
+
+## Quality checks
+
+Run the server and client offline suites with `npm test --prefix server` and `npm test --prefix client`. With PatchLog MongoDB running, run `npm run test:api --prefix server` for isolated HTTP tests. See [quality audit](docs/quality-audit.md) for failure exercises and local-use limitations.
