@@ -41,10 +41,16 @@
 - [x] Run automated tests, lint, build and dependency audits.
 - [x] Prepare the demo dataset, cleanup and walkthrough script.
 - [x] Record supplied CZ-01 analysis and CZ-02 planning evidence, including the failed write attempt.
-- [ ] Perform CZ-03, CZ-04 and CZ-05 in CodeZero and record actual evidence.
+- [x] Consolidate supplied CZ-03, CZ-04 and CZ-05 reviews and distinguish them from implementation.
 - [ ] Developer to independently verify the final checkout and complete the browser checklist.
 - [ ] Record and review the demonstration video.
-- [ ] Verify the published Phase 7 revision after an approved commit and push. Final assessment compliance remains unverified.
+- [x] Verify public main at Phase 7 revision 2e0bcc4.
 
 ## Phase 8 — Final audit and interview preparation
-- [ ] Reproduce setup and tests and practice explaining tradeoffs.
+- [x] Check fresh locked installs, run 61 tests, lint, build, npm audits and isolated browser recovery checks.
+- [x] Review findings and document the results in [CodeZero activity](docs/codezero.md) and the [release audit](docs/quality-audit.md).
+- [x] Prepare the [interview guide](docs/interview-guide.md) and reconcile API, demo and setup documentation.
+- [ ] Developer to rehearse the walkthrough and explain the implementation independently.
+- [ ] Confirm the official instructions, including whether four reviews and an incomplete planning attempt satisfy CodeZero requirements. No completed CodeZero implementation is evidenced.
+- [ ] Review the local diff, approve the final commit and separately approve publication. Verify the published revision from a fresh checkout.
+- [ ] Check video and repository access, include any required evidence and submit through the official channel.

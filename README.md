@@ -16,7 +16,7 @@ PatchLog helps a developer track bugs across projects on one machine. Record how
 
 ## Run locally
 
-Use Git, Node.js 24, npm and Docker Desktop with Linux containers or a compatible Docker Engine with Compose supporting `up --wait`. The verified environment used Node 24.18.0, npm 12.2.3 and Compose 5.6.1. Neither package pins an npm minimum. Use npm with lockfile v3 support. Vite, ESLint and Mongoose have their own Node engine constraints, and Node 24 supports the scripts used here.
+Use Git, Node.js 24, npm and Docker Desktop with Linux containers or a compatible Docker Engine with Compose supporting `up --wait`. The verified environment used Node 24.18.0, npm 12.2.3 and Compose 5.8.1. Neither package pins an npm minimum. Use npm with lockfile v3 support. Vite, ESLint and Mongoose have their own Node engine constraints, and Node 24 supports the scripts used here.
 
 Start Docker and run these commands in PowerShell or a POSIX shell.
 
@@ -92,9 +92,9 @@ The schema validates a single document. The domain module checks how it can chan
 | Method | Path | Success |
 |---|---|---|
 | GET | /api/health | 200 healthy or 503 degraded |
-| GET | /api/issues | 200 array, newest created first |
+| GET | /api/issues | 200 array ordered by creation date, or dashboard data with `view=dashboard` |
 | GET | /api/issues/:id | 200 issue |
-| POST | /api/issues | 201 created issue |
+| POST | /api/issues | 201 created issue, 200 for a matching keyed replay |
 | PATCH | /api/issues/:id | 200 updated issue |
 | DELETE | /api/issues/:id | 204 empty body |
 
@@ -104,7 +104,11 @@ Send a JSON object. Required text fields are `title` (3–120 characters), `desc
 
 For example, `GET /api/issues?project=Commerce+API&priority=critical&status=open&search=checkout` combines exact project and enum filters with a case-insensitive literal search across title, description and project. Search allows 100 characters. Supply each parameter once.
 
-Issue errors use `{"error":"…"}`. Expect 400 for invalid fields, filters or IDs, 404 for missing records, 409 for invalid or concurrent transitions, 413 for oversized bodies and 500 for unexpected errors.
+The dashboard adds `view=dashboard` to receive filtered `items` and an unfiltered `overview` of statuses and projects from one query. Other callers can omit it to get a plain array.
+
+The create form sends an optional `Idempotency-Key` header (lowercase UUID v4) per draft. Repeating the key with matching create fields returns the existing issue. Changed fields conflict. If the connection drops, use **Check saved issues** before retrying. Closing the draft clears its key.
+
+Issue errors use `{"error":"…"}`. Expect 400 for invalid fields, filters, keys or IDs, 404 for missing records, 409 for invalid or concurrent transitions or conflicting key reuse, 413 for oversized bodies and 500 for unexpected errors.
 
 ## Verification
 
@@ -118,10 +122,10 @@ npm run lint --prefix client
 npm run build --prefix client
 ```
 
-Phase 7 verification passed 52 tests across 28 offline backend tests, 14 HTTP integration tests and 10 frontend tests. The API suite creates a unique temporary database and verifies removal after testing. [Testing guide](docs/testing.md) · [Quality audit](docs/quality-audit.md)
+Phase 8 passed **61 tests** across 29 offline backend tests, 17 HTTP integration tests and 15 frontend tests. The API suite creates a unique temporary database and verifies removal after testing. [Testing guide](docs/testing.md) · [Quality audit](docs/quality-audit.md)
 
 ## Scope and development
 
 PatchLog is a local single-user assessment project. Authentication, authorization and public deployment hardening are outside its scope. MongoDB runs without credentials on loopback. Use non-sensitive data. Full-list statistics and substring searches suit modest datasets. Refresh to see changes from another session. Concurrent edits to the same ordinary field use the last successful write.
 
-AI tools supported development throughout. CodeZero helped analyze dependencies and plan the API. Its write helper failed before plan submission. Codex desktop implemented the application and ran the recorded checks. [CodeZero record](docs/codezero.md) · [Development log](docs/development-log.md) · [Assessment checklist](TASKS.md)
+CodeZero provided architecture, release, test coverage and security reviews. Its API planning attempt stopped when the sandbox helper failed before plan submission. Codex desktop implemented the application and ran the release checks. [CodeZero record](docs/codezero.md) · [Development log](docs/development-log.md) · [Assessment checklist](TASKS.md) · [Interview guide](docs/interview-guide.md)

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import Issue from '../models/Issue.js'
 import { INITIAL_STATUS, ISSUE_STATUSES, transitionIssue } from '../domain/issueLifecycle.js'
 
@@ -21,8 +22,7 @@ function readFields(body, allowed) {
   return fields
 }
 
-function listFilter(url) {
-  const params = new URL(url, 'http://localhost').searchParams
+function listFilter(params) {
   const filter = {}
   const seen = new Set()
   for (const [key, value] of params) {
@@ -57,7 +57,21 @@ function listFilter(url) {
 }
 
 export async function listIssues(req, res) {
-  res.json(await Issue.find(listFilter(req.originalUrl)).sort({ createdAt: -1, _id: -1 }))
+  const params = new URL(req.originalUrl, 'http://localhost').searchParams
+  const dashboard = params.getAll('view').length === 1 && params.get('view') === 'dashboard'
+  if (dashboard) params.delete('view')
+  const filter = listFilter(params)
+  const sort = { createdAt: -1, _id: -1 }
+  if (!dashboard) return res.json(await Issue.find(filter).sort(sort))
+
+  // Both branches see the same input, even if another tab writes during the read.
+  const [result] = await Issue.aggregate([{
+    $facet: {
+      items: [{ $match: filter }, { $sort: sort }],
+      overview: [{ $project: { _id: 0, project: 1, status: 1 } }],
+    },
+  }])
+  res.json(result)
 }
 
 export async function getIssue(req, res) {
@@ -68,8 +82,26 @@ export async function getIssue(req, res) {
 
 export async function createIssue(req, res) {
   const fields = readFields(req.body, createFields)
-  const issue = await Issue.create({ ...fields, status: INITIAL_STATUS, resolvedAt: null })
-  res.status(201).json(issue)
+  const key = req.get('Idempotency-Key')
+  const issue = new Issue({ ...fields, status: INITIAL_STATUS, resolvedAt: null })
+  if (key !== undefined) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) {
+      throw requestError(400, 'Expected a UUID v4 idempotency key')
+    }
+    // A transport retry uses the same unique MongoDB key, even before fetch settles.
+    issue._id = createHash('sha256').update('patchlog/create/' + key).digest('hex').slice(0, 24)
+  }
+  try {
+    await issue.save()
+    res.status(201).json(issue)
+  } catch (error) {
+    if (!key || error.code !== 11000) throw error
+    const saved = await Issue.findById(issue._id)
+    if (!saved || !createFields.every(field => saved[field] === issue[field])) {
+      throw requestError(409, 'This draft was already submitted. Check the list before creating another issue.')
+    }
+    res.status(200).json(saved)
+  }
 }
 
 export async function updateIssue(req, res) {

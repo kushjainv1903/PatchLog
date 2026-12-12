@@ -14,6 +14,8 @@ npm run lint --prefix client
 npm run build --prefix client
 npm audit --prefix client
 npm audit --prefix server
+npm audit --omit=dev --prefix client
+npm audit --omit=dev --prefix server
 git diff --check
 git status --short --branch --untracked-files=all
 ```
@@ -21,6 +23,18 @@ git status --short --branch --untracked-files=all
 The server and client npm test commands run offline. The API suite sends HTTP requests to an ephemeral loopback listener and uses real MongoDB on 127.0.0.1 port 27017. It generates a test database name, disables automatic collection and index creation, checks that the database is absent, then creates the issues collection explicitly. Cleanup runs after tests, including failures. It drops only the database owned by this suite, verifies removal and closes the connection. The HTTP listener is also closed.
 
 Concurrency tests pause one request after validation and before the MongoDB write. They complete a competing request over HTTP, then release the first write and check both the response and persisted state.
+
+## Phase 8 verification
+
+The main workspace and a disposable source copy with fresh `npm ci` installs both passed 61 tests with zero failures or skips. Node 24.18.0, npm 12.2.3, Compose 5.8.1 and MongoDB 8.0.40 were used. The local `mongo:8.0` image reported `mongo@sha256:c64925bc6136f6046740ea268a9d0e6a989121bbc4bb788c944520005c368fb6`. The tag remains mutable.
+
+| Suite | Passed | Additions since Phase 7 |
+|---|---:|---|
+| Offline server | 29 | Contract comparison with the client's dependency-free issue rules |
+| HTTP and MongoDB | 17 | Dashboard consistency, keyed POST replay and failed ping recovery |
+| Offline client | 15 | Date and steps checks, dashboard validation, lost response, 404 and 409 recovery |
+
+The smoke script, browser exercises, lint, build and advisory checks are separate from this count. The intentional 500 test logs `Unexpected request error Error`. The [quality audit](quality-audit.md) records the browser setup and observations.
 
 ## Health smoke checks
 
@@ -80,7 +94,9 @@ Run `npm test --prefix client` from the root for field preparation, validation, 
 - [ ] Toggle dark mode, reload, resize to 390 pixels and check keyboard navigation and Escape.
 - [ ] In two tabs open the same in-progress test issue. Resolve and reopen it in one, then resolve in the stale tab. Check the conflict message and refreshed state.
 - [ ] Cancel deletion, then confirm deletion of only the test issue. Check the list and browser console.
-- [ ] With browser networking offline, check the unavailable state and form retention. Restore connectivity and retry.
+- [ ] With browser networking offline, check the unavailable state and form retention. Restore connectivity, use Check saved issues and review any match before retrying.
+- [ ] In one tab note All issues and Open. Create an issue in a second tab. Select Open in the first tab. Check both counts and the new row, then search for a nonmatch and confirm global counts remain unchanged.
+- [ ] Edit a test record, delete it in a second tab and save the first draft. Confirm the missing message, copyable text and disabled Save.
 
 ### Recheck responsive actions
 
@@ -100,4 +116,4 @@ A local Git clone of eb758cc used npm ci for each package. The uncommitted demo 
 | API integration | 14 | HTTP contracts, persistence, conflicts, isolation and error handling |
 | Offline client | 10 | Writable fields, query encoding, response validation, aborts and timeouts |
 
-The 52-test total supersedes earlier phase counts. To repeat the demo check, follow the README, run seed twice and expect 12 then 0 additions in an empty demo workspace. Verify four issues per status. Run clean twice after use and expect 12 then 0 deletions. The [quality audit](quality-audit.md) separates the earlier browser failure exercises from these checks.
+The 52-test count applies to Phase 7. To repeat the demo check, follow the README in an empty demo workspace. Run seed twice and expect 12 then 0 additions. Verify four issues per status. Run clean twice only if the examples can be removed and expect 12 then 0 deletions.

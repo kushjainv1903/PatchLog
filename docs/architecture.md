@@ -10,7 +10,7 @@ Compose runs mongo:8.0 on patchlog_database with persistent storage in patchlog_
 
 ## Issue documents and lifecycle
 
-Issue.js defines field types, defaults, length limits and document validation. A resolved issue requires a date in resolvedAt. For open and in_progress, resolvedAt must be empty. Mongoose manages the ObjectId and creation and update dates. The default _id index supports issue lookups. Additional indexes can be chosen once list queries and sort orders are known.
+Issue.js defines field types, defaults, length limits and document validation. A resolved issue requires a date in resolvedAt. For open and in_progress, resolvedAt must be empty. Mongoose supplies timestamps and a default ObjectId for unkeyed creation. The default _id index supports issue lookups. Additional indexes can be chosen after measuring larger workloads.
 
 issueLifecycle.js owns the shared status values and the cycle open → in_progress → resolved → open. transitionIssue(current, target) returns status and resolvedAt together. Resolving records the current time, reopening clears it and repeating a status preserves both fields. UNKNOWN_STATUS identifies unsupported input. INVALID_TRANSITION identifies a conflict with the current state.
 
@@ -18,17 +18,23 @@ issueLifecycle.js owns the shared status values and the cycle open → in_progre
 
 | Method and path | Success | JSON response |
 |---|---|---|
-| GET /api/issues | 200 | Issue array, possibly empty |
+| GET /api/issues | 200 | Issue array by default, or dashboard object |
 | GET /api/issues/:id | 200 | Issue |
-| POST /api/issues | 201 | Created issue |
+| POST /api/issues | 201 or 200 on matching replay | Issue |
 | PATCH /api/issues/:id | 200 | Updated issue |
 | DELETE /api/issues/:id | 204 | Empty body |
 
-Supply a nonempty JSON object for writes. POST accepts title, description, project, stepsToReproduce and priority. PATCH also accepts status. All supplied values must be strings. The controller rejects unknown or protected fields, including IDs, lifecycle timestamps and the internal version. Creation enforces open and null resolvedAt. The schema validates content and applies defaults. IDs in paths must be 24 hexadecimal characters.
+Supply a nonempty JSON object for POST and PATCH. POST accepts title, description, project, stepsToReproduce and priority. PATCH also accepts status. All supplied values must be strings. The controller rejects unknown or protected fields, including IDs, lifecycle timestamps and the internal version. Creation enforces open and null resolvedAt. The schema validates content and applies defaults. IDs in paths must be 24 hexadecimal characters.
 
-The list accepts status, priority, project and search once each. Filters combine with AND. Project matches exactly. Search matches a literal substring of the title, description or project, ignoring case, with a 100-character limit. Duplicate, blank, nested and unsupported parameters return 400. Results are ordered by createdAt descending, then _id descending. Unpaginated lists and substring scans are suitable for small local datasets. React derives dashboard statistics from the full list.
+The list accepts status, priority, project and search once each. Filters combine with AND. Project matches exactly. Search matches a literal substring of the title, description or project, ignoring case, with a 100-character limit. Duplicate, blank, nested and unsupported parameters return 400. Results are ordered by createdAt descending, then _id descending. Unpaginated lists and substring scans are suitable for small local datasets. The optional `view=dashboard` parameter returns `{ items, overview }`. A single MongoDB `$facet` filters and sorts items in one branch and projects only status and project for every issue in the other. Both branches consume the same input. This still scans the collection and the combined result must fit in one MongoDB document.
 
-Errors use a JSON object with one error string. Status 400 covers input and validation failures, 404 a missing issue or route, 409 a prohibited transition or stale lifecycle write, and 500 an unexpected server error. Health retains its own 200/503 response format.
+Errors use a JSON object with one error string. Status 400 covers input and validation failures, 404 a missing issue or route, 409 a prohibited transition or stale lifecycle write or conflicting key reuse, 413 an oversized body, and 500 an unexpected server error. Health retains its own 200/503 response format.
+
+### Retrying creation
+
+The browser sends a lowercase UUID v4 in `Idempotency-Key` for the lifetime of a create dialog. For a keyed POST the controller hashes the namespaced key with SHA-256 and takes 24 hex characters as the ObjectId. The unique _id index prevents concurrent inserts with the same key. On a duplicate the server compares all five normalized create fields with the current record. Matching fields return the saved issue (200), differing fields or a missing record at that point return 409. A malformed key returns 400. POST without the header still creates a fresh issue.
+
+This is scoped to an existing record. A new dialog has a new key, deletion frees the ID, and edits can change the comparison. There is no permanent replay history. If the transport fails, Check saved issues compares the submitted fields to the list while keeping the draft open. A match is a reason to review the list, since another issue could have identical content.
 
 ### Concurrent writes
 
@@ -38,7 +44,7 @@ If the condition fails, the API checks whether the issue still exists and return
 
 ## React dashboard
 
-App owns the filter values and active dialog. The four status totals serve as navigation. useIssues loads the full collection for totals and project options. With active filters it requests a second, server-ordered list. Query changes abort obsolete requests and debounce search by 280 ms. A successful mutation refreshes both lists with the current selections. Refresh issues also picks up changes from other sessions.
+App owns the filter values and active dialog. The four totals serve as navigation. useIssues requests the dashboard view for each filter selection. React uses overview for counts and project options and items for the visible rows. Query changes abort obsolete requests and debounce search by 280 ms. A successful mutation refreshes the current selection. Refresh issues also picks up changes from other sessions.
 
 api.js uses VITE_API_URL, native fetch, JSON error handling and an explicit empty response path for 204. IssueDialog shows complete data from the list and uses a native modal for focus containment. It retains ordinary form values on recoverable failures. issues.js prepares trimmed, changed fields and maps the current status to the next action. The API owns transition validation and resolution timestamps. On conflict the dialog reads the latest issue and asks the user to review it before another action.
 
@@ -73,12 +79,12 @@ sequenceDiagram
   participant API as api.js
   participant HTTP as Express controller
   participant DB as MongoDB via Mongoose
-  UI->>API: Request full or filtered collection
-  API->>HTTP: GET /api/issues
+  UI->>API: Request dashboard with current filters
+  API->>HTTP: GET /api/issues?view=dashboard and filters
   HTTP->>HTTP: Validate parameters and build filter
-  HTTP->>DB: Find and sort by createdAt and _id
-  DB-->>HTTP: Matching issues
-  HTTP-->>API: 200 JSON array
+  HTTP->>DB: Aggregate sorted matches and global overview
+  DB-->>HTTP: Items and overview
+  HTTP-->>API: 200 JSON object
   API-->>UI: Validated results for current request
 ```
 
@@ -90,9 +96,11 @@ flowchart TD
   B --> C[POST /api/issues]
   C --> D[readFields checks allowed keys and types]
   D --> E[Set open status and null resolvedAt]
-  E --> F{Issue validation passes?}
-  F -->|Yes| G[Save with timestamps]
-  G --> H[201 and refresh active lists]
+  E --> K[Validate optional key and derive ID if present]
+  K --> F{Issue validation passes?}
+  F -->|Yes| G{Insert with timestamps}
+  G -->|New| H[201 and refresh dashboard]
+  G -->|Duplicate key| J[Compare saved fields for 200 or 409]
   F -->|No| I[400 and retain draft]
 ```
 

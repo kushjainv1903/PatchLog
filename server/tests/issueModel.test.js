@@ -1,6 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import Issue from '../src/models/Issue.js'
+import { ISSUE_STATUSES, transitionIssue } from '../src/domain/issueLifecycle.js'
+import { actions, limits, priorities, statuses } from '../../client/src/issues.js'
+
+test('client priorities, field limits and next actions agree with server rules', () => {
+  assert.deepEqual(priorities, Issue.schema.path('priority').enumValues)
+  for (const [field, limit] of Object.entries(limits)) {
+    assert.equal(limit, Issue.schema.path(field).options.maxlength)
+  }
+  assert.deepEqual(Object.keys(statuses), ISSUE_STATUSES)
+  assert.deepEqual(Object.keys(actions), ISSUE_STATUSES)
+  for (const status of ISSUE_STATUSES) {
+    const target = actions[status][1]
+    assert.notEqual(status, target)
+    assert.equal(transitionIssue({ status }, target).status, target)
+  }
+})
 
 function issue(fields = {}) {
   return new Issue({ title: '  Bug  ', description: '  Broken button  ', project: '  web  ', ...fields })

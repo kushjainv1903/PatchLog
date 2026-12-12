@@ -1,6 +1,6 @@
-# PatchLog demo · about 2 minutes 40 seconds
+# PatchLog demo · about 2 minutes 45 seconds
 
-Before recording, follow the [demo workspace setup](../README.md). Start with the light dashboard and clear filters. Keep the architecture diagram and a fresh terminal test summary ready. The words below are a suggested narration. Adapt the motivation to your own experience.
+Before recording, follow the [demo workspace setup](../README.md). Confirm the demo URL uses port 5187 and shows exactly 12 sample issues before using the counts below. Start with the light dashboard and clear filters. Keep the architecture diagram and a fresh terminal test summary ready. The words below are a suggested narration. Adapt the motivation to your own experience.
 
 ### 0:00–0:20 · Show the dashboard
 
@@ -39,4 +39,4 @@ Click Create issue. Edit the new row and change its priority to high.
 
 ### 2:24–2:45 · Show the latest test results and AI activity record
 
-“The test suite covers validation, real HTTP requests against a temporary database and frontend behavior. I used CodeZero for architecture analysis and planning. Its write helper failed, so I continued implementation and verification with Codex desktop. I’ve documented the tool contributions and the limitations of this local project.”
+“The tests cover validation, client helpers and real HTTP requests against a temporary database. CodeZero reviewed the architecture, release risks, coverage and security. Its planning helper failed before submission. Codex desktop helped implement and test the fixes, including protection against duplicate creates when a response is lost.”

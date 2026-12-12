@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useIssueMutation } from './useIssueMutation'
 import { actions, limits, prepareFields, priorities, statuses } from './issues'
 
-function IssueForm({ issue, save, busy, cancel, missing }) {
+function IssueForm({ issue, save, busy, cancel, missing, checkCreation }) {
   const [errors, setErrors] = useState({})
   function submit(event) {
     event.preventDefault()
-    if (missing || busy) return
+    if (missing || busy || checkCreation) return
     const values = Object.fromEntries(new FormData(event.currentTarget))
     const { body, errors } = prepareFields(values, issue)
     setErrors(errors)
@@ -42,7 +42,9 @@ function IssueForm({ issue, save, busy, cancel, missing }) {
       {field('description', 'Description', true)}
       {field('stepsToReproduce', 'Steps to reproduce', true)}
       <footer><button type="button" onClick={cancel}>Cancel</button>
-        <button disabled={missing} className="primary">{busy ? 'Saving…' : issue ? 'Save changes' : 'Create issue'}</button>
+        {checkCreation ?
+          <button type="button" className="primary" onClick={checkCreation}>{busy ? 'Checking…' : 'Check saved issues'}</button> :
+          <button disabled={missing} className="primary">{busy ? 'Saving…' : issue ? 'Save changes' : 'Create issue'}</button>}
       </footer>
     </fieldset>
   </form>
@@ -73,7 +75,7 @@ export default function IssueDialog({ initial, close, refresh }) {
   const dialog = useRef(null)
   const [issue, setIssue] = useState(initial.issue)
   const [mode, setMode] = useState(initial.mode)
-  const { pending, error, save: mutate, clearError } = useIssueMutation(refresh)
+  const { pending, error, save: mutate, clearError, checkCreation } = useIssueMutation(refresh)
   const busy = Boolean(pending)
   const [missing, setMissing] = useState(false)
 
@@ -123,6 +125,6 @@ export default function IssueDialog({ initial, close, refresh }) {
       </footer>
     </> : mode === 'Issue details' ?
       <Details issue={issue} change={save} mode={show} busy={busy}/> :
-      <IssueForm missing={missing} issue={issue} busy={busy} save={save} cancel={close}/>)}
+      <IssueForm missing={missing} issue={issue} busy={busy} save={save} cancel={close} checkCreation={checkCreation}/>)}
   </dialog>
 }

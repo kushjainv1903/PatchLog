@@ -79,6 +79,43 @@ test('empty list, creation defaults and individual retrieval', async () => {
   assert.deepEqual(await get(issue._id), issue)
 })
 
+test('filtered dashboard includes new rows and global totals from the same collection', async () => {
+  const path = '?view=dashboard&status=open&project=Dashboard&priority=high&search=%5Bx%5D'
+  await create({ project: 'Unfiltered' })
+  const before = await request('GET', path, 200)
+  assert.deepEqual(before.items, [])
+  const added = await create({ title: 'Find [X]', priority: 'high', project: 'Dashboard' })
+  const after = await request('GET', path, 200)
+  assert.deepEqual(after.items, [added])
+  assert.equal(after.overview.length, before.overview.length + 1)
+  assert.equal(after.overview.filter(row => row.status === 'open').length,
+    before.overview.filter(row => row.status === 'open').length + 1)
+  assert.ok(after.overview.some(row => row.project === 'Dashboard'))
+  assert.ok(after.overview.some(row => row.project === 'Unfiltered'))
+  await request('GET', '?view=other', 400)
+  await request('GET', '?view=dashboard&view=dashboard', 400)
+  await request('GET', '?view=dashboard&status=open&status=open', 400)
+})
+
+test('keyed creation replays one saved issue and rejects conflicting or invalid keys', async () => {
+  const key = randomUUID()
+  const post = (id, title = ' Repeat ') => fetch(base + '/api/issues', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': id },
+    body: JSON.stringify({ ...fixture, project: 'Replay', title }),
+  })
+  const first = await post(key)
+  assert.equal(first.status, 201)
+  await first.body.cancel()
+  const replay = await post(key, 'Repeat')
+  assert.equal(replay.status, 200)
+  const saved = await replay.json()
+  assert.deepEqual(await request('GET', '?project=Replay', 200), [saved])
+  assert.equal((await post(key, 'Different')).status, 409)
+  assert.equal((await post('invalid')).status, 400)
+  assert.deepEqual(await get(saved._id), saved)
+  assert.equal((await post(randomUUID())).status, 201)
+})
+
 test('input must be a JSON object containing only writable string fields', async () => {
   const { _id } = await create()
   for (const body of [[], null, 'text', {}, { title: 123 }, { project: null }, { description: {} },
@@ -204,6 +241,19 @@ test('concurrent edits to other fields survive a lifecycle write', async t => {
 test('concurrent deletion returns 404 on the pending lifecycle write', async t => {
   const { _id } = await create()
   await interleave(t, _id, { status: 'in_progress' }, 404, () => request('DELETE', '/' + _id, 204))
+})
+
+test('a failed ping while connected degrades health and the next successful ping recovers', async t => {
+  assert.equal(mongoose.connection.readyState, 1)
+  const command = t.mock.method(mongoose.connection.db, 'command')
+  command.mock.mockImplementationOnce(async () => { throw new Error('ping failed') })
+  for (const [status, body] of [[503, { status: 'degraded', mongodb: 'unavailable' }],
+    [200, { status: 'ok', mongodb: 'connected' }]]) {
+    const response = await fetch(base + '/api/health')
+    assert.equal(response.status, status)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(await response.json(), body)
+  }
 })
 
 test('health, malformed JSON and unknown routes retain their contracts', async () => {

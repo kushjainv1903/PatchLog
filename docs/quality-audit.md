@@ -1,4 +1,41 @@
-# Phase 5 and 6 quality audit
+# PatchLog quality audit
+
+## Phase 8 release decision
+
+**Ready for local single-user use. Submission pending.** The review began on clean main at `2e0bcc4`. GitHub reported a public repository and remote main matched that commit. Phase 8 changes are local. The [activity record](codezero.md) maps review IDs to decisions and separates CodeZero findings from Codex implementation.
+
+### Evidence from the final working tree
+
+- Fresh locked installs in a disposable copy and the existing checkout passed 29 server, 17 HTTP and 15 client tests. Lint and production builds passed. Compose validation, healthy loopback MongoDB, ping and the separate persistence smoke check passed.
+- Both full and production-only npm audits returned zero reported vulnerabilities for each package. Both version-3 locks had registry URLs and integrity metadata for every package entry other than their roots. These checks do not cover the container image, Git history or private files.
+- Both database hashes were identical before and after the audit. Development retained one issue and the demo database retained zero. Neither seed nor clean ran in Phase 8. All generated databases were verified removed. No databases with the test prefix remained.
+- The eight earlier JPEGs decoded and their content matched the linked views. The five Phase 7 demo images and three earlier responsive checks remain historical captures.
+
+### Isolated browser exercises
+
+Codex ran React and Express on separate loopback ports with a fresh, uniquely named MongoDB database for each run. A temporary HTTP wrapper discarded the first successful create response after persistence. A single browser submission produced two POSTs and two rows before key protection. Repeating the experiment with the correction produced two POSTs and one row. Interrupting another response after headers left the draft and warning visible. Check saved issues found one match without repeating the write.
+
+In another tab, selecting Open after creation showed the new row and both totals of one. A stale Resolve after a competing resolution and reopen showed the conflict alert, Open and Start work. A deleted edit retained the unsaved description with Save disabled. The wrapper would have refused a subsequent detail read. The request log showed no such read after the 404. Other checks covered whitespace validation and title focus, ordinary editing, search and confirmed deletion.
+
+No new mobile, theme, assistive technology or controlled out-of-order network exercise was run in Phase 8. The current dashboard aggregation is intended for small collections. Retry protection lasts only while the keyed record exists and the draft retains its key. See [architecture](architecture.md) for the API contract.
+
+### Assessment review
+
+| Criterion | Evidence and remaining work |
+|---|---|
+| Functional MERN and integration | Browser, HTTP and database checks exercised the actual stack. |
+| Quality and architecture | Separate startup, controller, schema, domain and UI modules. Contract checks guard duplicated client rules. |
+| Problem solving | Controlled stale writes and interrupted responses reproduced failures and verified recovery. |
+| CodeZero assistance | Four reviews and one incomplete planning attempt documented. Official credit remains unverified. |
+| Functionality and testing | 61 tests plus separate browser and smoke exercises. Independent developer checks remain open. |
+| Documentation | README, API, diagrams, screenshots and walkthrough checked against code. |
+| Reproducibility | Fresh installs passed. Recheck the published final revision. The MongoDB tag can move. |
+| Demonstration | Seeder and script available. Developer recording, review and sharing remain open. |
+| Explainability | [Twenty practice questions](interview-guide.md) prepared. Personal rehearsal remains open. |
+
+The official assessment form and full evaluator rubric were unavailable. Use the [submission checklist](../TASKS.md) and verify any specific evidence format, activity minimum, video requirements and deadline with the original instructions.
+
+## Historical Phase 5 and 6 audit
 
 Codex desktop reviewed clean main at 7ad0fbf. Baseline results were 28 offline server tests, 11 isolated API tests and four client tests passing. Lint and build passed.
 
