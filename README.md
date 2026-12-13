@@ -1,76 +1,90 @@
-# PatchLog
+<div align="center">
 
-PatchLog helps a developer track bugs across projects on one machine. Record how to reproduce a problem, prioritize it, and follow the fix from the first report through resolution or reopening.
+# 🐞 PatchLog
 
-![PatchLog showing twelve demonstration issues across four projects](docs/screenshots/dashboard-light.jpg)
+**A local bug tracker for developers: record reproduction steps, prioritize issues across projects, and follow each fix through a strict lifecycle.**
 
-[Dark theme](docs/screenshots/dashboard-dark.jpg) · [Issue details](docs/screenshots/issue-details.jpg) · [Create form](docs/screenshots/create-issue.jpg) · [Mobile](docs/screenshots/mobile.jpg) · [Demo walkthrough](docs/demo-script.md)
+[![Node.js](https://img.shields.io/badge/Node.js-24-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
+[![Express](https://img.shields.io/badge/Express-5-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-8.0-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Mongoose](https://img.shields.io/badge/Mongoose-9-880000?style=for-the-badge)](https://mongoosejs.com/)
+[![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![ESLint](https://img.shields.io/badge/Lint-ESLint-4B32C3?style=for-the-badge&logo=eslint&logoColor=white)](https://eslint.org/)
 
-## Working with issues
+<img src="docs/screenshots/dashboard-light.jpg" alt="PatchLog dashboard showing twelve demonstration issues across four projects" width="800">
 
-- Create, inspect and edit issues. Click a title for the full description, reproduction steps and dates. Deletion requires confirmation.
-- Choose low, medium, high or critical priority. Group work by project and combine project, priority, status and text filters.
-- Select a dashboard total to filter by status. Counts always describe the whole workspace. Each row offers only the next permitted action.
-- Switch between light and dark themes. The preference persists when browser storage is available. On smaller screens, rows become stacked cards.
-- Check API and database health in the header. Forms show validation errors and preserve drafts on recoverable failures. A lifecycle conflict refreshes the data for review.
+</div>
 
-## Run locally
+---
 
-Use Git, Node.js 24, npm and Docker Desktop with Linux containers or a compatible Docker Engine with Compose supporting `up --wait`. The verified environment used Node 24.18.0, npm 12.2.3 and Compose 5.8.1. Neither package pins an npm minimum. Use npm with lockfile v3 support. Vite, ESLint and Mongoose have their own Node engine constraints, and Node 24 supports the scripts used here.
+## 📖 Overview
 
-Start Docker and run these commands in PowerShell or a POSIX shell.
+Developers who work on several projects at once tend to track bugs in scattered notes, chat messages, or a hosted tracker that is more than a single machine needs. Reproduction steps get lost, priorities are implicit, and it is unclear which fixes are still in flight.
 
-```sh
-git clone https://github.com/kushjainv1903/PatchLog.git
-cd PatchLog
-npm ci --prefix server
-npm ci --prefix client
-docker compose up -d --wait mongo
-docker compose ps mongo
+**PatchLog** is a React dashboard backed by an Express and MongoDB API that keeps this in one place. Each issue stores a description, reproduction steps, a project, and a priority. Status can only move through a fixed cycle (`open → in_progress → resolved → open`), enforced on the server, so the dashboard always reflects a legitimate state.
+
+**Why it's useful:**
+
+- 🔁 **Enforced lifecycle**: the API rejects skipped steps and concurrent conflicting transitions with `409`, so state is never silently overwritten.
+- 🔎 **Whole-workspace counts**: dashboard totals are computed independently of search and filters, so narrowing the list never hides the overall picture.
+- 🛡️ **Safe retries**: issue creation supports an `Idempotency-Key`, so a dropped connection does not produce duplicate reports.
+- 🏠 **Local-first**: runs on one machine with a single Docker container for MongoDB and no accounts or API keys.
+
+---
+
+## ⚡ Key Features
+
+| Category | Feature |
+| :--- | :--- |
+| **Issue management** | Create, view, edit, and delete issues; deletion requires confirmation. Each issue holds title, description, project, priority, reproduction steps, and dates. |
+| **Prioritization** | `low`, `medium`, `high`, and `critical` priorities; issues are grouped by project. |
+| **Filtering** | Combine project, priority, status, and text filters. Search is a case-insensitive literal match across title, description, and project, debounced at 280 ms. |
+| **Lifecycle** | Each row offers only the next permitted action. Resolving records a timestamp; reopening clears it. |
+| **Dashboard** | Clickable status totals that filter the list; project options come from the full workspace. |
+| **Reliability** | Idempotent creation, atomic conditional status writes, aborted superseded requests, and drafts preserved on recoverable failures. |
+| **Health monitoring** | The header polls API and database health every 15 seconds and shows connected, degraded, offline, or checking states. |
+| **Interface** | Light and dark themes (persisted when browser storage is available) and a stacked-card layout on small screens. |
+| **Demo data** | Optional seeder creates 12 example issues in a separate `patchlog_demo` database, with a matching cleanup command. |
+
+---
+
+## 🧠 How It Works
+
+Every request passes through validation, lifecycle rules, and an atomic write before the dashboard refreshes.
+
+| Stage | Name | Responsibility |
+| :---: | :--- | :--- |
+| **01** | **Request** | React calls the API through `fetch`, with an abortable request and a debounced search. |
+| **02** | **Validation** | The controller rejects unknown or protected fields, non-string values, malformed IDs, and invalid or duplicate query parameters with `400`. |
+| **03** | **Lifecycle check** | `transitionIssue` computes the new status and `resolvedAt` together, and rejects unsupported or skipped transitions. |
+| **04** | **Schema validation** | Mongoose enforces field types, length limits, defaults, and the rule that only resolved issues carry a resolution date. |
+| **05** | **Conditional write** | MongoDB matches the previous status, resolution time, and lifecycle version in the same write, so a stale transition returns `409`. |
+| **06** | **Dashboard query** | `GET /api/issues?view=dashboard` returns filtered `items` and an unfiltered `overview` from one `$facet` aggregation. |
+| **07** | **Render** | The UI shows rows from `items` and counts from `overview`, then refreshes after each successful mutation. |
+
+<details>
+<summary><strong>Lifecycle state diagram</strong></summary>
+<br>
+
+```mermaid
+stateDiagram-v2
+  [*] --> open
+  open --> in_progress: Start work
+  in_progress --> resolved: Resolve and timestamp
+  resolved --> open: Reopen and clear timestamp
 ```
 
-From the repository root, start the API in one terminal.
+Repeating a status preserves its resolution timestamp. Skipping a step returns `409`.
 
-```sh
-npm run dev --prefix server
-```
+</details>
 
-From the same root in a second terminal, start Vite.
+---
 
-```sh
-npm run dev --prefix client
-```
+## 🏛️ Architecture
 
-Open [PatchLog](http://127.0.0.1:5173/). Use the numeric host so the browser origin matches CORS. In another PowerShell window run `Invoke-RestMethod http://127.0.0.1:5000/api/health` or open [the health endpoint](http://127.0.0.1:5000/api/health). Expect `{"status":"ok","mongodb":"connected"}`. A new workspace starts empty.
-
-The defaults need no environment files. For custom settings copy [server/.env.example](server/.env.example) to `server/.env` and [client/.env.example](client/.env.example) to `client/.env`. Set PORT, MONGODB_URI and CLIENT_ORIGIN on the server and VITE_API_URL on the client. Restart the affected processes. VITE_ values are visible to the browser. Keep secrets out of them.
-
-Stop each development process with Ctrl+C. Run `docker compose stop mongo` when finished to preserve data in the named volume. If startup fails, check that ports 27017, 5000 and 5173 are free and MongoDB is healthy.
-
-## Optional demo workspace
-
-From the repository root, with Compose MongoDB running, use the following in a **separate PowerShell window**. The seeder targets only `patchlog_demo` on local port 27017. It creates 12 example reports across four projects with four issues in each status and three of each priority.
-
-```powershell
-npm run demo:seed --prefix server
-$env:MONGODB_URI = 'mongodb://127.0.0.1:27017/patchlog_demo'
-$env:PORT = '5087'
-$env:CLIENT_ORIGIN = 'http://127.0.0.1:5187'
-npm start --prefix server
-```
-
-In another fresh PowerShell window at the repository root run
-
-```powershell
-$env:VITE_API_URL = 'http://127.0.0.1:5087'
-npm run dev --prefix client -- --port 5187
-```
-
-Open [the demo](http://127.0.0.1:5187/). These example reports illustrate workflows and do not describe confirmed defects. Repeating the seed skips existing IDs and preserves edits. The [seeder](server/scripts/demo.js) validates records with a copy of the Issue schema and applies lifecycle transitions. It marks generated documents with `demoSource: patchlog-demo-v1`.
-
-After the demo, stop both commands with Ctrl+C and close the demo terminals to discard their environment overrides. Optional cleanup from the root uses `npm run demo:clean --prefix server`. It removes only records matching both the stable seed IDs and marker, including edited examples. Issues created manually remain. The empty demo collection can remain on disk.
-
-## Architecture and tools
+The server separates HTTP handling, domain rules, and persistence. The status cycle is defined once in `issueLifecycle.js` and shared by the controller and the Mongoose model.
 
 ```mermaid
 flowchart LR
@@ -83,49 +97,183 @@ flowchart LR
   Model -. shared statuses .-> Rules
 ```
 
-JavaScript ES modules run in the browser and Node.js. React and React DOM render the interface with plain CSS. Vite and its React plugin provide development and production builds. Express handles HTTP and the cors middleware restricts browser origins. Mongoose validates and persists documents. Docker Compose manages local MongoDB. ESLint uses the JavaScript, browser globals, React Hooks and Refresh rules. Tests use Node's built-in test runner, strict assertions and fetch.
+| Layer | Module / Location | Core Responsibility |
+| :--- | :--- | :--- |
+| 🌐 **Routing** | [`server/src/routes/`](server/src/routes/) | Maps `/api/issues` and `/api/health` to handlers. |
+| ⚙️ **Controller** | [`server/src/controllers/issueController.js`](server/src/controllers/issueController.js) | Input validation, filters, idempotent creation, and conditional status writes. |
+| 🔁 **Domain rules** | [`server/src/domain/issueLifecycle.js`](server/src/domain/issueLifecycle.js) | Status values and the transition function. |
+| 🗄️ **Persistence** | [`server/src/models/Issue.js`](server/src/models/Issue.js) | Mongoose schema, validation, and timestamps. |
+| 🔌 **Startup & config** | [`server/src/server.js`](server/src/server.js), [`server/src/config/database.js`](server/src/config/database.js) | Waits for MongoDB before opening the socket; exits with code 1 on an initial connection failure. |
+| 🚨 **Error handling** | [`server/src/middleware/`](server/src/middleware/) | JSON `404` for unknown paths and a final handler for unexpected errors. |
+| 🖥️ **UI** | [`client/src/App.jsx`](client/src/App.jsx), [`client/src/IssueDialog.jsx`](client/src/IssueDialog.jsx), [`client/src/Header.jsx`](client/src/Header.jsx) | Filter state, issue dialog, and health indicator. |
+| 🪝 **Client data** | [`client/src/useIssues.js`](client/src/useIssues.js), [`client/src/useIssueMutation.js`](client/src/useIssueMutation.js), [`client/src/api.js`](client/src/api.js) | Fetching, mutations, and JSON error handling. |
 
-The schema validates a single document. The domain module checks how it can change. MongoDB matches the previous status, resolution time and lifecycle version in the same write to reject a stale transition. React keeps global counts independent of search results and aborts superseded requests. Hooks and native fetch cover this local workflow without another state or networking framework. [Architecture and diagrams](docs/architecture.md)
+> 💡 The server checks both the document (schema) and how it may change (lifecycle module). The client contains no transition logic beyond mapping the current status to the next button; the API owns validation.
 
-## HTTP API
+📘 Full breakdown with system, lifecycle, and conditional-write diagrams: **[docs/architecture.md](docs/architecture.md)**
+
+---
+
+## 🌐 HTTP API
 
 | Method | Path | Success |
-|---|---|---|
-| GET | /api/health | 200 healthy or 503 degraded |
-| GET | /api/issues | 200 array ordered by creation date, or dashboard data with `view=dashboard` |
-| GET | /api/issues/:id | 200 issue |
-| POST | /api/issues | 201 created issue, 200 for a matching keyed replay |
-| PATCH | /api/issues/:id | 200 updated issue |
-| DELETE | /api/issues/:id | 204 empty body |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | `200` healthy or `503` degraded |
+| `GET` | `/api/issues` | `200` array ordered by creation date, or `{ items, overview }` with `view=dashboard` |
+| `GET` | `/api/issues/:id` | `200` issue |
+| `POST` | `/api/issues` | `201` created, or `200` for a matching keyed replay |
+| `PATCH` | `/api/issues/:id` | `200` updated issue |
+| `DELETE` | `/api/issues/:id` | `204` empty body |
 
-Send a JSON object. Required text fields are `title` (3–120 characters), `description` (up to 2,000) and `project` (up to 80). Optional `stepsToReproduce` allows 3,000 characters. Priority defaults to `medium`. Creation sets `open` and a null resolution date. PATCH accepts only writable changes and can request a status transition.
+Required fields are `title` (3–120 characters), `description` (up to 2,000), and `project` (up to 80). `stepsToReproduce` (up to 3,000) is optional and `priority` defaults to `medium`.
 
-**Lifecycle** — `open → in_progress → resolved → open`. Resolved is the closed state. Reopening clears the resolution date. Repeating a status preserves it.
-
-For example, `GET /api/issues?project=Commerce+API&priority=critical&status=open&search=checkout` combines exact project and enum filters with a case-insensitive literal search across title, description and project. Search allows 100 characters. Supply each parameter once.
-
-The dashboard adds `view=dashboard` to receive filtered `items` and an unfiltered `overview` of statuses and projects from one query. Other callers can omit it to get a plain array.
-
-The create form sends an optional `Idempotency-Key` header (lowercase UUID v4) per draft. Repeating the key with matching create fields returns the existing issue. Changed fields conflict. If the connection drops, use **Check saved issues** before retrying. Closing the draft clears its key.
-
-Issue errors use `{"error":"…"}`. Expect 400 for invalid fields, filters, keys or IDs, 404 for missing records, 409 for invalid or concurrent transitions or conflicting key reuse, 413 for oversized bodies and 500 for unexpected errors.
-
-## Verification
-
-Run from the repository root with the local MongoDB service running for the API suite.
-
-```sh
-npm test --prefix server
-npm run test:api --prefix server
-npm test --prefix client
-npm run lint --prefix client
-npm run build --prefix client
+```text
+GET /api/issues?project=Commerce+API&priority=critical&status=open&search=checkout
 ```
 
-Phase 8 passed **61 tests** across 29 offline backend tests, 17 HTTP integration tests and 15 frontend tests. The API suite creates a unique temporary database and verifies removal after testing. [Testing guide](docs/testing.md) · [Quality audit](docs/quality-audit.md)
+Errors use `{"error": "…"}`: `400` invalid input, `404` missing record, `409` invalid or concurrent transition or conflicting key reuse, `413` oversized body, `500` unexpected error.
 
-## Scope and development
+---
 
-PatchLog is a local single-user assessment project. Authentication, authorization and public deployment hardening are outside its scope. MongoDB runs without credentials on loopback. Use non-sensitive data. Full-list statistics and substring searches suit modest datasets. Refresh to see changes from another session. Concurrent edits to the same ordinary field use the last successful write.
+## 🧪 Testing & Quality
 
-CodeZero provided architecture, release, test coverage and security reviews. Its API planning attempt stopped when the sandbox helper failed before plan submission. Codex desktop implemented the application and ran the release checks. [CodeZero record](docs/codezero.md) · [Development log](docs/development-log.md) 
+Tests use Node's built-in test runner with strict assertions and `fetch`. The API suite needs MongoDB running and uses a temporary database that it removes afterwards.
+
+| Suite | Scope | Command |
+| :--- | :--- | :--- |
+| Server unit | Lifecycle rules and Mongoose model validation | `npm test --prefix server` |
+| Server API | HTTP integration against a real MongoDB | `npm run test:api --prefix server` |
+| Client | API client and issue helpers | `npm test --prefix client` |
+| Lint | ESLint with React Hooks and Refresh rules | `npm run lint --prefix client` |
+| Build | Production Vite build | `npm run build --prefix client` |
+
+📘 More detail: [docs/testing.md](docs/testing.md) · [docs/quality-audit.md](docs/quality-audit.md)
+
+---
+
+## 🖼️ Gallery
+
+<div align="center">
+<img src="docs/screenshots/dashboard-dark.jpg" alt="Dashboard in the dark theme" width="420">
+<img src="docs/screenshots/issue-details.jpg" alt="Issue details dialog" width="420"><br><br>
+<img src="docs/screenshots/create-issue.jpg" alt="Create issue form" width="420">
+<img src="docs/screenshots/mobile.jpg" alt="Mobile card layout" width="200">
+</div>
+
+---
+
+## 📦 Installation & Setup
+
+### Prerequisites
+
+- Git
+- Node.js 24 and npm (lockfile v3)
+- Docker Desktop (Linux containers) or a Docker Engine with Compose that supports `up --wait`
+
+### Step 1: Clone and install
+
+```powershell
+git clone https://github.com/kushjainv1903/PatchLog.git
+cd PatchLog
+npm ci --prefix server
+npm ci --prefix client
+```
+
+### Step 2: Start MongoDB
+
+```powershell
+docker compose up -d --wait mongo
+docker compose ps mongo
+```
+
+### Step 3: Start the API (terminal 1)
+
+```powershell
+npm run dev --prefix server
+```
+
+### Step 4: Start the client (terminal 2)
+
+```powershell
+npm run dev --prefix client
+```
+
+Open **http://127.0.0.1:5173/**. Use the numeric host so the browser origin matches the server's CORS setting. Verify the API at `http://127.0.0.1:5000/api/health`; a healthy response is `{"status":"ok","mongodb":"connected"}`. A new workspace starts empty.
+
+The commands are the same in a POSIX shell. Stop each process with `Ctrl+C`, then run `docker compose stop mongo` to keep data in the named volume.
+
+### Environment variables
+
+Defaults work without any `.env` file. To customize, copy [`server/.env.example`](server/.env.example) to `server/.env` and [`client/.env.example`](client/.env.example) to `client/.env`, then restart the affected process.
+
+| Variable | Where | Default | Purpose |
+| :--- | :--- | :--- | :--- |
+| `PORT` | server | `5000` | API port |
+| `MONGODB_URI` | server | `mongodb://127.0.0.1:27017/patchlog` | MongoDB connection string |
+| `CLIENT_ORIGIN` | server | `http://127.0.0.1:5173` | Origin allowed by CORS |
+| `NODE_ENV` | server | `development` | Runtime mode |
+| `VITE_API_URL` | client | `http://127.0.0.1:5000` | API base URL (visible to the browser; keep secrets out) |
+
+### Optional: demo workspace
+
+With MongoDB running, use a **separate PowerShell window**. The seeder targets only `patchlog_demo` and creates 12 example issues across four projects.
+
+```powershell
+npm run demo:seed --prefix server
+$env:MONGODB_URI = 'mongodb://127.0.0.1:27017/patchlog_demo'
+$env:PORT = '5087'
+$env:CLIENT_ORIGIN = 'http://127.0.0.1:5187'
+npm start --prefix server
+```
+
+In another fresh PowerShell window at the repository root:
+
+```powershell
+$env:VITE_API_URL = 'http://127.0.0.1:5087'
+npm run dev --prefix client -- --port 5187
+```
+
+Open **http://127.0.0.1:5187/**. To remove the seeded records afterwards, run `npm run demo:clean --prefix server`. Issues you created manually are kept. A walkthrough is in [docs/demo-script.md](docs/demo-script.md).
+
+### Troubleshooting
+
+If startup fails, confirm that ports `27017`, `5000`, and `5173` are free and that the MongoDB container reports healthy.
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | React 19, Vite 8, plain CSS |
+| **Backend** | Node.js (ES modules), Express 5, cors |
+| **Database** | MongoDB 8.0, Mongoose 9 |
+| **Infrastructure** | Docker Compose (MongoDB only) |
+| **Testing** | Node built-in test runner |
+| **Linting** | ESLint 10 with React Hooks and Refresh plugins |
+
+---
+
+## 📚 Documentation
+
+| Doc | Description |
+| :--- | :--- |
+| [docs/architecture.md](docs/architecture.md) | System behavior, lifecycle, concurrency, and recovery |
+| [docs/testing.md](docs/testing.md) | Test suites and how to run them |
+| [docs/quality-audit.md](docs/quality-audit.md) | Quality review notes |
+| [docs/demo-script.md](docs/demo-script.md) | Walkthrough of the demo workspace |
+
+---
+
+## ⚠️ Scope
+
+PatchLog is a single-user, local project. It has no authentication or authorization, and MongoDB runs without credentials on loopback, so use non-sensitive data and do not expose it publicly. Dashboard statistics and substring search scan the collection and suit modest datasets. Changes from another session appear after a refresh, and concurrent edits to the same ordinary field use the last successful write.
+
+---
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/your-feature`)
+3. Run `npm run lint --prefix client` and both test commands before committing
+4. Open a pull request with a clear description of the change
