@@ -7,6 +7,12 @@ const date = '2026-01-01T00:00:00.000Z'
 const issue = { _id: 'x', title: 'Bug', description: 'd', project: 'Web', priority: 'low',
   status: 'open', createdAt: date, updatedAt: date, resolvedAt: null }
 
+test('outside Vite development the client requests its own origin', async t => {
+  const mock = t.mock.method(globalThis, 'fetch', async () => Response.json([]))
+  await request('/issues?status=open')
+  assert.equal(mock.mock.calls[0].arguments[0], '/api/issues?status=open')
+})
+
 test('only DELETE accepts an empty 204', async t => {
   t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204 }))
   assert.equal(await request('/issues/id', { method: 'DELETE' }), undefined)

@@ -1,6 +1,9 @@
 import { statuses, priorities } from './issues.js'
 
-const base = (import.meta.env?.VITE_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '')
+// Production serves the dashboard and API from the same origin.
+const base = import.meta.env?.DEV
+  ? (import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000').replace(/\/$/, '')
+  : ''
 
 function isTimestamp(value) {
   return typeof value === 'string' && Number.isFinite(Date.parse(value)) &&

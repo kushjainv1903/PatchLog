@@ -1,8 +1,14 @@
 import mongoose from 'mongoose'
 
+let connecting
+
 export async function connectDatabase() {
+  if (mongoose.connection.readyState === 1) return
   const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/patchlog'
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 })
+  // Concurrent requests during a cold start wait for the same connection attempt.
+  connecting ??= mongoose.connect(uri, { serverSelectionTimeoutMS: 5000, maxPoolSize: 5 })
+    .finally(() => { connecting = undefined })
+  await connecting
 }
 
 export async function databaseIsHealthy() {

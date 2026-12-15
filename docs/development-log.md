@@ -1,5 +1,9 @@
 # Development log
 
+## Vercel deployment preparation
+
+Added a root build configuration, a same-origin client API and a Node.js function wrapping Express. A disposable local Vercel build produced the static homepage and function. A local HTTP harness using those artifacts verified the homepage, assets, health, dashboard query, issue creation, retrieval, editing and deletion against isolated MongoDB. The isolated database was removed. All 63 tests passed (29 server, 18 HTTP, 16 client), along with lint and the client build. The [setup guide](vercel.md) covers hosted MongoDB and publication. Live Vercel and Atlas connectivity remain unverified.
+
 ## Phase 8 — Final release audit
 
 The review started at `2e0bcc4`. Codex desktop compared the supplied CodeZero evidence with the working tree, corrected retry handling, dashboard consistency, missing-record recovery and response validation, and added nine tests. The [release audit](quality-audit.md) records 61 passing tests and isolated browser exercises. The demo database stayed empty and development retained one issue. The [interview guide](interview-guide.md) and [submission checklist](../TASKS.md) separate preparation from the developer's remaining actions.

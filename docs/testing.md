@@ -1,5 +1,7 @@
 # Testing PatchLog
 
+The deployment update adds a same-origin client check and an HTTP test of the Vercel function. The current suite has 63 tests (29 offline server, 18 HTTP and 16 client). Phase 8 and earlier counts below are historical. See the [Vercel guide](vercel.md) for checks on a live deployment.
+
 ## Complete local regression suite
 
 Run these commands in PowerShell from the repository root. If the PatchLog MongoDB service is stopped, start it with `docker compose up -d --wait mongo` first.

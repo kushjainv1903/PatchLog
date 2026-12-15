@@ -2,6 +2,8 @@ import { before, after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { createServer } from 'node:http'
+import handler from '../../api/patchlog.mjs'
 import mongoose from 'mongoose'
 import app from '../src/app.js'
 import Issue from '../src/models/Issue.js'
@@ -253,6 +255,38 @@ test('a failed ping while connected degrades health and the next successful ping
     assert.equal(response.status, status)
     assert.equal(response.headers.get('cache-control'), 'no-store')
     assert.deepEqual(await response.json(), body)
+  }
+})
+
+test('Vercel handler fails safely without configuration and serves the same API when connected', async () => {
+  const previous = process.env.MONGODB_URI
+  const listener = createServer(handler).listen(0, '127.0.0.1')
+  try {
+    await once(listener, 'listening')
+    const url = 'http://127.0.0.1:' + listener.address().port + '/api'
+    delete process.env.MONGODB_URI
+    const unavailable = await fetch(url + '/health')
+    assert.equal(unavailable.status, 503)
+    assert.equal((await unavailable.json()).mongodb, 'unavailable')
+    process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/' + dbName
+    const health = await fetch(url + '/health')
+    assert.equal(health.status, 200)
+    const created = await fetch(url + '/issues', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...fixture, project: 'Vercel test' }),
+    })
+    assert.equal(created.status, 201)
+    const list = await fetch(url + '/issues?view=dashboard&project=Vercel+test&status=open')
+    assert.equal(list.status, 200)
+    assert.equal(list.headers.get('cache-control'), 'no-store')
+    const { items } = await list.json()
+    assert.deepEqual(items, [await created.json()])
+    const detail = await fetch(url + '/issues/' + items[0]._id)
+    assert.deepEqual(await detail.json(), items[0])
+  } finally {
+    if (previous === undefined) delete process.env.MONGODB_URI
+    else process.env.MONGODB_URI = previous
+    await new Promise(resolve => listener.close(resolve))
   }
 })
 

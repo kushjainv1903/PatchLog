@@ -1,0 +1,14 @@
+**/.env*
+**/.npmrc
+**/node_modules/
+**/dist/
+**/coverage/
+**/secrets/
+**/*.pem
+**/*.key
+**/*.pfx
+**/*.log
+docs/
+server/tests/
+server/scripts/
+client/*.test.js

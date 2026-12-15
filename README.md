@@ -162,6 +162,10 @@ Tests use Node's built-in test runner with strict assertions and `fetch`. The AP
 
 ---
 
+## Deploy on Vercel
+
+Use the [Vercel setup guide](docs/vercel.md) to serve the dashboard and API together from the repository root. A hosted MongoDB database keeps the deployed app independent of your laptop. The instructions below are for local development.
+
 ## 📦 Installation & Setup
 
 ### Prerequisites
@@ -267,7 +271,7 @@ If startup fails, confirm that ports `27017`, `5000`, and `5173` are free and th
 
 ## ⚠️ Scope
 
-PatchLog is a single-user, local project. It has no authentication or authorization, and MongoDB runs without credentials on loopback, so use non-sensitive data and do not expose it publicly. Dashboard statistics and substring search scan the collection and suit modest datasets. Changes from another session appear after a refresh, and concurrent edits to the same ordinary field use the last successful write.
+PatchLog is a single-user project. The local MongoDB service runs without credentials on loopback. The app has no user authentication or authorization. Protect access to hosted deployments before using private data. Anyone with access to the API can change or delete issues. Dashboard statistics and substring search scan the collection and suit modest datasets. Changes from another session appear after a refresh, and concurrent edits to the same ordinary field use the last successful write.
 
 ---
 
