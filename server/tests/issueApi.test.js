@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:http'
 import handler from '../../api/patchlog.mjs'
 import mongoose from 'mongoose'
-import app from '../src/app.js'
+import app, { createApp } from '../src/app.js'
 import Issue from '../src/models/Issue.js'
 
 const dbName = 'patchlog_test_api_' + randomUUID().replaceAll('-', '')
@@ -271,17 +271,21 @@ test('Vercel handler fails safely without configuration and serves the same API 
     process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/' + dbName
     const health = await fetch(url + '/health')
     assert.equal(health.status, 200)
+    assert.equal(health.headers.get('set-cookie'), null)
+    const initial = await fetch(url + '/issues')
+    assert.deepEqual(await initial.json(), [])
+    const cookie = initial.headers.get('set-cookie').split(';')[0]
     const created = await fetch(url + '/issues', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', cookie },
       body: JSON.stringify({ ...fixture, project: 'Vercel test' }),
     })
     assert.equal(created.status, 201)
-    const list = await fetch(url + '/issues?view=dashboard&project=Vercel+test&status=open')
+    const list = await fetch(url + '/issues?view=dashboard&project=Vercel+test&status=open', { headers: { cookie } })
     assert.equal(list.status, 200)
-    assert.equal(list.headers.get('cache-control'), 'no-store')
+    assert.match(list.headers.get('cache-control'), /no-store/)
     const { items } = await list.json()
     assert.deepEqual(items, [await created.json()])
-    const detail = await fetch(url + '/issues/' + items[0]._id)
+    const detail = await fetch(url + '/issues/' + items[0]._id, { headers: { cookie } })
     assert.deepEqual(await detail.json(), items[0])
   } finally {
     if (previous === undefined) delete process.env.MONGODB_URI
@@ -329,7 +333,121 @@ test('ordinary edits retain lifecycle version and same-state writes preserve res
 })
 
 test('unexpected database errors return generic JSON', async t => {
-  t.mock.method(Issue, 'findById', async () => { throw new Error('private diagnostic') })
+  t.mock.method(Issue, 'findOne', async () => { throw new Error('private diagnostic') })
   const result = await request('GET', '/' + new mongoose.Types.ObjectId(), 500)
   assert.deepEqual(result, { error: 'Internal server error' })
+})
+
+async function startDemo(t) {
+  const listener = createApp({ publicDemo: true }).listen(0, '127.0.0.1')
+  await once(listener, 'listening')
+  t.after(() => new Promise(resolve => listener.close(resolve)))
+  const url = 'http://127.0.0.1:' + listener.address().port + '/api/issues'
+  return async (cookie, method = 'GET', path = '', body, status = 200, headers = {}) => {
+    const response = await fetch(url + path, {
+      method, headers: { 'Content-Type': 'application/json', cookie, ...headers },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(8000),
+    })
+    assert.equal(response.status, status, method + ' ' + path)
+    assert.match(response.headers.get('cache-control'), /no-store/)
+    const raw = await response.text()
+    assert.doesNotMatch(raw, /"workspaceId"|"expiresAt"/)
+    return { data: raw && JSON.parse(raw), headers: response.headers }
+  }
+}
+
+async function visit(call, incoming = '') {
+  const { data, headers } = await call(incoming, 'GET', '?view=dashboard')
+  assert.deepEqual(data, { items: [], overview: [] })
+  const cookie = headers.get('set-cookie')
+  assert.match(cookie, /^__Host-patchlog=[a-f0-9]{64};/)
+  for (const attr of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/', 'Max-Age=86400']) {
+    assert.ok(cookie.split('; ').includes(attr))
+  }
+  assert.doesNotMatch(cookie, /Domain=/)
+  return cookie.split(';')[0]
+}
+
+test('two demo visitors cannot read, change, delete or replay each other’s issues', async t => {
+  const call = await startDemo(t)
+  const a = await visit(call)
+  const b = await visit(call)
+  assert.notEqual(a, b)
+  const key = { 'Idempotency-Key': randomUUID() }
+  const first = (await call(a, 'POST', '', fixture, 201, key)).data
+  const path = '/' + first._id
+  assert.deepEqual((await call(b)).data, [])
+  assert.deepEqual((await call(b, 'GET', '?view=dashboard&search=Button')).data, { items: [], overview: [] })
+  await call(b, 'GET', path, undefined, 404)
+  await call(b, 'PATCH', path, { status: 'in_progress' }, 404)
+  await call(b, 'DELETE', path, undefined, 404)
+  const second = (await call(b, 'POST', '', fixture, 201, key)).data
+  assert.notEqual(second._id, first._id)
+  assert.deepEqual((await call(a, 'POST', '', fixture, 200, key)).data, first)
+  assert.deepEqual((await call(a, 'GET', path)).data, first)
+  const dashboard = (await call(a, 'GET', '?view=dashboard')).data
+  assert.deepEqual(dashboard, { items: [first], overview: [{ project: fixture.project, status: 'open' }] })
+  for (const status of ['in_progress', 'resolved', 'open']) {
+    assert.equal((await call(a, 'PATCH', path, { status })).data.status, status)
+  }
+  await call(a, 'DELETE', path, undefined, 204)
+  assert.deepEqual((await call(b)).data, [second])
+  await request('GET', '/' + second._id, 404)
+})
+
+test('unknown cookies rotate, cross-site requests and forged ownership fail', async t => {
+  const call = await startDemo(t)
+  const fake = '__Host-patchlog=' + 'a'.repeat(64)
+  const cookie = await visit(call, fake)
+  assert.notEqual(cookie, fake)
+  await call('', 'POST', '', fixture, 403)
+  await call(fake, 'POST', '', fixture, 403)
+  await call(cookie, 'POST', '', fixture, 403, { Origin: 'https://other.example' })
+  for (const field of ['workspaceId', 'expiresAt']) {
+    await call(cookie, 'POST', '', { ...fixture, [field]: 'spoofed' }, 400)
+    await call(cookie, 'GET', '?' + field + '=spoofed', undefined, 400)
+  }
+  assert.deepEqual((await call(cookie)).data, [])
+})
+
+test('expired cookies and rows are inaccessible before background TTL cleanup', async t => {
+  const call = await startDemo(t)
+  const cookie = await visit(call)
+  const issue = (await call(cookie, 'POST', '', fixture, 201)).data
+  const db = mongoose.connection.db
+  for (const name of ['demoIssues', 'demoSessions', 'demoLimits']) {
+    const indexes = await db.collection(name).indexes()
+    assert.ok(indexes.some(i => i.key.expiresAt === 1 && i.expireAfterSeconds === 0))
+  }
+  const filter = { _id: new mongoose.Types.ObjectId(issue._id) }
+  const doc = await db.collection('demoIssues').findOne(filter)
+  const session = await db.collection('demoSessions').findOne({ _id: doc.workspaceId })
+  assert.notEqual(session._id, cookie.split('=')[1])
+  assert.deepEqual(doc.expiresAt, session.expiresAt)
+  const expire = { $set: { expiresAt: new Date(0) } }
+  await db.collection('demoIssues').updateOne(filter, expire)
+  await call(cookie, 'GET', '/' + issue._id, undefined, 404)
+  assert.deepEqual((await call(cookie)).data, [])
+  await db.collection('demoSessions').updateOne({ _id: session._id }, expire)
+  await call(cookie, 'POST', '', fixture, 403)
+  assert.notEqual(await visit(call, cookie), cookie)
+})
+
+test('instances share request and write budgets across cookie changes and reset next minute', async t => {
+  const one = await startDemo(t)
+  const two = await startDemo(t)
+  let time = Math.ceil(Date.now() / 60000) * 60000
+  t.mock.method(Date, 'now', () => time)
+  const cookie = await visit(one)
+  const other = await visit(two)
+  for (let i = 0; i < 30; i++) await one(cookie, 'POST', '', {}, 400)
+  const denied = await two(other, 'POST', '', fixture, 429, { 'X-Forwarded-For': '192.0.2.1' })
+  assert.equal(denied.headers.get('retry-after'), '60')
+  assert.deepEqual((await one(other)).data, [])
+  const limits = mongoose.connection.db.collection('demoLimits')
+  await limits.updateOne({ expiresAt: new Date(time + 60000) }, { $set: { requests: 119 } })
+  await one(cookie)
+  await two('', 'GET', '', undefined, 429)
+  time += 60000
+  await two(other, 'POST', '', fixture, 201)
 })

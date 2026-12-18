@@ -1,5 +1,7 @@
-import app from '../server/src/app.js'
+import { createApp } from '../server/src/app.js'
 import { connectDatabase } from '../server/src/config/database.js'
+
+const app = createApp({ publicDemo: true })
 
 // Vercel owns the HTTP listener. Warm invocations share the same MongoDB pool.
 export default async function handler(req, res) {

@@ -1,5 +1,9 @@
 # Development log
 
+## Phase 9 — Public demo isolation
+
+Added server-side visitor sessions, scoped queries, 24-hour expiry, shared rate counters and response security headers. The React client is unchanged. All 67 tests, lint, the client and local Vercel builds, the persistence smoke test and both full and runtime dependency audits passed. In a loopback harness serving the built artifacts with simulated HTTPS origin headers, browser checks covered creation, reload, editing, the lifecycle and deletion. A second cookie host had an empty dashboard. Isolated test databases were removed. Hosting permissions and network policy require separate operator checks in [the deployment guide](vercel.md).
+
 ## Vercel deployment preparation
 
 Added a root build configuration, a same-origin client API and a Node.js function wrapping Express. A disposable local Vercel build produced the static homepage and function. A local HTTP harness using those artifacts verified the homepage, assets, health, dashboard query, issue creation, retrieval, editing and deletion against isolated MongoDB. The isolated database was removed. All 63 tests passed (29 server, 18 HTTP, 16 client), along with lint and the client build. The [setup guide](vercel.md) covers hosted MongoDB and publication. Live Vercel and Atlas connectivity remain unverified.

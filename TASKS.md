@@ -1,5 +1,11 @@
 # PatchLog milestones
 
+## Phase 9 — Public visitor demo
+- [x] Keep the existing UI and isolate hosted issue workspaces without sign-in.
+- [x] Add expiry, rate limiting, security headers and cross-visitor regression checks.
+- [x] Verify local tests, production artifacts and browser behavior before publication.
+- [ ] Verify least-privilege database access and restricted network settings with the hosting account owner.
+
 ## Phase 0 — Environment setup
 - [x] Check local tools, workspace, main branch, origin, Docker and ports.
 - [ ] Independently confirm CodeZero agent detection in the dedicated profile.

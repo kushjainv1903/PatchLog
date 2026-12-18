@@ -1,5 +1,17 @@
 # Architecture
 
+## Public demo on Vercel
+
+[The Vercel entry point](../api/patchlog.mjs) selects the public Express configuration. The standalone server below keeps its local single-user behavior. Both use the same routes, validation and lifecycle code.
+
+The first GET of the issue list sets a random 256-bit host-only cookie with Secure, HttpOnly and SameSite=Strict. Its SHA-256 digest identifies the session in `demoSessions`. Only a live server-side session selects a workspace. The browser cannot choose an owner or expiration in a request body or filter. Unknown cookies are replaced on list reads. A missing session on other issue operations returns 403.
+
+Each hosted issue belongs to one workspace in `demoIssues`. Ownership and expiry constrain reads, conditional writes, conflict checks, retries and deletes. The dashboard matches the workspace before computing both facets. Creation keys include the workspace in the hash. Session metadata is excluded from responses, which are marked private and non-cacheable. Both session and issue access expire after 24 hours even if physical deletion is delayed.
+
+The API rejects cross-site browser requests and applies atomic per-minute counters in `demoLimits` shared across function instances. It uses the Vercel forwarding header on Vercel and otherwise falls back to the socket address. The counter key hashes the address with the window end time. Full IP addresses are absent from these documents. The limit is 120 requests including up to 30 writes per IP per minute. This cannot stop distributed traffic or protect a stolen cookie.
+
+## Local development
+
 The browser loads React from Vite on 127.0.0.1 port 5173. On mount and every 15 seconds, React requests GET /api/health from Express on port 5000. The browser waits up to five seconds. Only the configured client origin receives a matching CORS header.
 
 Node loads optional server/.env settings. The startup module waits for Mongoose to connect before opening the API socket. An initial connection failure exits with code 1. Importing app.js alone opens no socket and makes no database connection.

@@ -1,6 +1,6 @@
 # Testing PatchLog
 
-The deployment update adds a same-origin client check and an HTTP test of the Vercel function. The current suite has 63 tests (29 offline server, 18 HTTP and 16 client). Phase 8 and earlier counts below are historical. See the [Vercel guide](vercel.md) for checks on a live deployment.
+Phase 9 has 67 tests (29 offline server, 22 HTTP and 16 client). Earlier counts below are historical. The HTTP suite exercises both the local app and public demo. It checks two cookie sessions, scoped replay and reads, rejected cross-visitor writes, cookie attributes, forged fields, expiry before TTL cleanup and shared quotas across two Express instances. The tests simulate expired records and minute changes without waiting 24 hours. See the [Vercel guide](vercel.md) for live checks.
 
 ## Complete local regression suite
 

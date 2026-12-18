@@ -116,6 +116,8 @@ flowchart LR
 
 ## 🌐 HTTP API
 
+On Vercel, open the issue list first and retain the secure cookie for later calls. The public demo gives each browser profile a temporary workspace. It returns 403 for missing sessions on writes, 404 for another workspace's issue and 429 for rate limits. The local server uses the original single-user workflow.
+
 | Method | Path | Success |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | `200` healthy or `503` degraded |
@@ -271,7 +273,9 @@ If startup fails, confirm that ports `27017`, `5000`, and `5173` are free and th
 
 ## ⚠️ Scope
 
-PatchLog is a single-user project. The local MongoDB service runs without credentials on loopback. The app has no user authentication or authorization. Protect access to hosted deployments before using private data. Anyone with access to the API can change or delete issues. Dashboard statistics and substring search scan the collection and suit modest datasets. Changes from another session appear after a refresh, and concurrent edits to the same ordinary field use the last successful write.
+The hosted demo requires no login. Issues expire 24 hours after the workspace starts. Tabs in the same browser profile share access. Clearing cookies loses access, and anyone with a copy of the cookie could use that workspace. Use sample data only. [Demo security and limits](docs/vercel.md)
+
+The local server is a persistent single-user tracker on loopback. Keep it private. Both modes support modest datasets and use last-write-wins for simultaneous edits to the same ordinary field.
 
 ---
 

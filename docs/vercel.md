@@ -42,7 +42,12 @@ The repository configuration installs the two locked npm packages separately, ru
 
 ## 3. Protect access and deploy
 
-PatchLog has no sign-in. Anyone who can reach the API can read, edit and delete issues. For personal data, restrict both the site and API using [Deployment Protection](https://vercel.com/docs/deployment-protection) that covers the production domain. Standard Protection excludes production domains. If access is public, use only a dedicated disposable demo database with non-sensitive examples.
+The Vercel function always uses [visitor isolation](../server/src/middleware/publicDemo.js). A first list request creates an empty workspace. Cookies must be enabled. Tabs on the same host and browser profile share the workspace. Losing the cookie loses access. There is no recovery or account login. Use disposable examples only.
+
+- Access ends 24 hours after the workspace starts. MongoDB [TTL indexes](https://www.mongodb.com/docs/manual/core/index-ttl/) remove expired sessions, issues and rate counters asynchronously.
+- Per IP address, the API allows 120 total requests per fixed minute, including at most 30 writes. Shared networks share these limits. HTTP 429 includes Retry-After. Set additional edge limits for high traffic because the application limiter still performs a database operation per attempt.
+- Use a dedicated [Atlas database user](https://www.mongodb.com/docs/atlas/security-add-mongodb-users/) with readWrite on the demo database alone. The function creates its own collections and indexes. It needs no Atlas administration privileges. Restrict network access once a stable outbound route is available. Verify connectivity before removing an existing rule.
+- Existing documents in the original issues collection remain untouched. The public demo uses separate collections. Protect or retire previous deployment URLs and revoke superseded credentials once the new deployment is verified. Older releases may still expose the original shared tracker. See [Deployment Protection](https://vercel.com/docs/deployment-protection).
 
 For a GitHub import with manual Atlas setup, add `MONGODB_URI` under **Settings → Environment Variables** for Production. Skip this if the Atlas integration has already added it. Keep it out of Git, screenshots and all `VITE_` settings. Leave `VITE_API_URL`, `PORT` and `CLIENT_ORIGIN` unset. Deploy or redeploy from the dashboard, then continue to step 4.
 
@@ -68,7 +73,7 @@ Repeat the CLI deploy command after changing production settings or local source
 | `/api/health` | HTTP 200 and `{"status":"ok","mongodb":"connected"}` |
 | `/api/issues?view=dashboard` | HTTP 200 with `items` and `overview` arrays |
 
-Create a disposable issue and reload to confirm persistence. You can do this with both local development servers stopped.
+Create a disposable issue and reload to confirm persistence. Open the same URL in a separate private browsing session. Verify that its issue count is zero and its project selector omits the first visitor's project. Delete the test issue from the original window. Both local development servers can stay stopped.
 
 - **Vercel 404 at the homepage** — Check the current production domain, successful deployment, repository root and `client/dist/index.html` in the build. A deleted deployment's old URL may no longer work.
 - **404 on API requests** — Confirm the upload included `api/patchlog.mjs`, `server/` and `vercel.json`. Check that the deployment contains a function for `/api/patchlog`.

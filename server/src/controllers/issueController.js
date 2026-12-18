@@ -62,20 +62,26 @@ export async function listIssues(req, res) {
   if (dashboard) params.delete('view')
   const filter = listFilter(params)
   const sort = { createdAt: -1, _id: -1 }
-  if (!dashboard) return res.json(await Issue.find(filter).sort(sort))
+  const { Model, scope } = req.workspace
+  if (!dashboard) return res.json(await Model.find({ ...filter, ...scope }).sort(sort))
 
   // Both branches see the same input, even if another tab writes during the read.
-  const [result] = await Issue.aggregate([{
-    $facet: {
-      items: [{ $match: filter }, { $sort: sort }],
-      overview: [{ $project: { _id: 0, project: 1, status: 1 } }],
+  const [result] = await Model.aggregate([
+    { $match: scope },
+    { $project: { workspaceId: 0, expiresAt: 0 } },
+    {
+      $facet: {
+        items: [{ $match: filter }, { $sort: sort }],
+        overview: [{ $project: { _id: 0, project: 1, status: 1 } }],
+      },
     },
-  }])
+  ])
   res.json(result)
 }
 
 export async function getIssue(req, res) {
-  const issue = await Issue.findById(req.params.id)
+  const { Model, scope } = req.workspace
+  const issue = await Model.findOne({ _id: req.params.id, ...scope })
   if (!issue) throw requestError(404, 'Issue not found')
   res.json(issue)
 }
@@ -83,20 +89,22 @@ export async function getIssue(req, res) {
 export async function createIssue(req, res) {
   const fields = readFields(req.body, createFields)
   const key = req.get('Idempotency-Key')
-  const issue = new Issue({ ...fields, status: INITIAL_STATUS, resolvedAt: null })
+  const { Model, scope, fields: ownership } = req.workspace
+  const issue = new Model({ ...fields, ...ownership, status: INITIAL_STATUS, resolvedAt: null })
   if (key !== undefined) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(key)) {
       throw requestError(400, 'Expected a UUID v4 idempotency key')
     }
     // A transport retry uses the same unique MongoDB key, even before fetch settles.
-    issue._id = createHash('sha256').update('patchlog/create/' + key).digest('hex').slice(0, 24)
+    const prefix = ownership.workspaceId ? ownership.workspaceId + '/' : ''
+    issue._id = createHash('sha256').update('patchlog/create/' + prefix + key).digest('hex').slice(0, 24)
   }
   try {
     await issue.save()
     res.status(201).json(issue)
   } catch (error) {
     if (!key || error.code !== 11000) throw error
-    const saved = await Issue.findById(issue._id)
+    const saved = await Model.findOne({ _id: issue._id, ...scope })
     if (!saved || !createFields.every(field => saved[field] === issue[field])) {
       throw requestError(409, 'This draft was already submitted. Check the list before creating another issue.')
     }
@@ -106,10 +114,11 @@ export async function createIssue(req, res) {
 
 export async function updateIssue(req, res) {
   const fields = readFields(req.body, updateFields)
-  const issue = await Issue.findById(req.params.id)
+  const { Model, scope } = req.workspace
+  const issue = await Model.findOne({ _id: req.params.id, ...scope })
   if (!issue) throw requestError(404, 'Issue not found')
 
-  const filter = { _id: issue._id }
+  const filter = { _id: issue._id, ...scope }
   const update = { $set: fields }
   let sameStatusOnly = false
   if (Object.hasOwn(fields, 'status')) {
@@ -123,16 +132,17 @@ export async function updateIssue(req, res) {
 
   issue.set(fields)
   await issue.validate()
-  const updated = await Issue.findOneAndUpdate(filter, update, {
+  const updated = await Model.findOneAndUpdate(filter, update, {
     returnDocument: 'after', timestamps: !sameStatusOnly,
   })
   if (updated) return res.json(updated)
-  if (!await Issue.exists({ _id: issue._id })) throw requestError(404, 'Issue not found')
+  if (!await Model.exists({ _id: issue._id, ...scope })) throw requestError(404, 'Issue not found')
   throw requestError(409, 'Issue status changed. Reload the issue and retry.')
 }
 
 export async function deleteIssue(req, res) {
-  const issue = await Issue.findByIdAndDelete(req.params.id)
+  const { Model, scope } = req.workspace
+  const issue = await Model.findOneAndDelete({ _id: req.params.id, ...scope })
   if (!issue) throw requestError(404, 'Issue not found')
   res.status(204).end()
 }
